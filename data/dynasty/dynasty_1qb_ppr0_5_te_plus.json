@@ -6,7 +6,7 @@
     "team": "DET",
     "rank": 1,
     "tier": 1,
-    "custom_value": 11463
+    "custom_value": 11599
   },
   {
     "player_id": "9488",
@@ -15,7 +15,7 @@
     "team": "SEA",
     "rank": 2,
     "tier": 1,
-    "custom_value": 10292
+    "custom_value": 10214
   },
   {
     "player_id": "9509",
@@ -24,7 +24,7 @@
     "team": "ATL",
     "rank": 3,
     "tier": 1,
-    "custom_value": 9608
+    "custom_value": 9643
   },
   {
     "player_id": "7564",
@@ -33,7 +33,7 @@
     "team": "CIN",
     "rank": 4,
     "tier": 1,
-    "custom_value": 8901
+    "custom_value": 8960
   },
   {
     "player_id": "11604",
@@ -42,7 +42,7 @@
     "team": "LV",
     "rank": 5,
     "tier": 1,
-    "custom_value": 7535
+    "custom_value": 7532
   },
   {
     "player_id": "7547",
@@ -51,7 +51,7 @@
     "team": "DET",
     "rank": 6,
     "tier": 1,
-    "custom_value": 7274
+    "custom_value": 7218
   },
   {
     "player_id": "6786",
@@ -60,7 +60,7 @@
     "team": "DAL",
     "rank": 7,
     "tier": 1,
-    "custom_value": 7050
+    "custom_value": 7003
   },
   {
     "player_id": "11632",
@@ -69,7 +69,7 @@
     "team": "NYG",
     "rank": 8,
     "tier": 1,
-    "custom_value": 6542
+    "custom_value": 6582
   },
   {
     "player_id": "8151",
@@ -78,7 +78,7 @@
     "team": "KC",
     "rank": 9,
     "tier": 1,
-    "custom_value": 6465
+    "custom_value": 6446
   },
   {
     "player_id": "8130",
@@ -87,7 +87,7 @@
     "team": "ARI",
     "rank": 10,
     "tier": 1,
-    "custom_value": 6388
+    "custom_value": 6316
   },
   {
     "player_id": "9493",
@@ -96,25 +96,25 @@
     "team": "LAR",
     "rank": 11,
     "tier": 1,
-    "custom_value": 6361
-  },
-  {
-    "player_id": "8138",
-    "name": "James Cook III",
-    "position": "RB",
-    "team": "BUF",
-    "rank": 12,
-    "tier": 1,
-    "custom_value": 5714
+    "custom_value": 6293
   },
   {
     "player_id": "6794",
     "name": "Justin Jefferson",
     "position": "WR",
     "team": "MIN",
+    "rank": 12,
+    "tier": 1,
+    "custom_value": 5757
+  },
+  {
+    "player_id": "8138",
+    "name": "James Cook III",
+    "position": "RB",
+    "team": "BUF",
     "rank": 13,
     "tier": 2,
-    "custom_value": 5685
+    "custom_value": 5725
   },
   {
     "player_id": "13287",
@@ -123,25 +123,25 @@
     "team": "ARI",
     "rank": 14,
     "tier": 2,
-    "custom_value": 5381
-  },
-  {
-    "player_id": "4984",
-    "name": "Josh Allen",
-    "position": "QB",
-    "team": "BUF",
-    "rank": 15,
-    "tier": 2,
-    "custom_value": 5256
+    "custom_value": 5465
   },
   {
     "player_id": "12527",
     "name": "Ashton Jeanty",
     "position": "RB",
     "team": "LV",
+    "rank": 15,
+    "tier": 2,
+    "custom_value": 5397
+  },
+  {
+    "player_id": "4984",
+    "name": "Josh Allen",
+    "position": "QB",
+    "team": "BUF",
     "rank": 16,
     "tier": 2,
-    "custom_value": 5241
+    "custom_value": 5288
   },
   {
     "player_id": "11584",
@@ -150,34 +150,34 @@
     "team": "TB",
     "rank": 17,
     "tier": 2,
-    "custom_value": 4862
-  },
-  {
-    "player_id": "4034",
-    "name": "Christian McCaffrey",
-    "position": "RB",
-    "team": "SF",
-    "rank": 18,
-    "tier": 2,
-    "custom_value": 4843
-  },
-  {
-    "player_id": "12501",
-    "name": "Matthew Golden",
-    "position": "WR",
-    "team": "GB",
-    "rank": 19,
-    "tier": 2,
-    "custom_value": 4818
+    "custom_value": 5066
   },
   {
     "player_id": "8112",
     "name": "Drake London",
     "position": "WR",
     "team": "ATL",
+    "rank": 18,
+    "tier": 2,
+    "custom_value": 4766
+  },
+  {
+    "player_id": "4034",
+    "name": "Christian McCaffrey",
+    "position": "RB",
+    "team": "SF",
+    "rank": 19,
+    "tier": 2,
+    "custom_value": 4742
+  },
+  {
+    "player_id": "12501",
+    "name": "Matthew Golden",
+    "position": "WR",
+    "team": "GB",
     "rank": 20,
     "tier": 2,
-    "custom_value": 4661
+    "custom_value": 4741
   },
   {
     "player_id": "9487",
@@ -186,79 +186,79 @@
     "team": "JAX",
     "rank": 21,
     "tier": 2,
-    "custom_value": 4508
-  },
-  {
-    "player_id": "8137",
-    "name": "George Pickens",
-    "position": "WR",
-    "team": "DAL",
-    "rank": 22,
-    "tier": 2,
-    "custom_value": 4490
+    "custom_value": 4488
   },
   {
     "player_id": "8144",
     "name": "Chris Olave",
     "position": "WR",
     "team": "NO",
-    "rank": 23,
+    "rank": 22,
     "tier": 2,
-    "custom_value": 4378
-  },
-  {
-    "player_id": "12526",
-    "name": "Tetairoa McMillan",
-    "position": "WR",
-    "team": "CAR",
-    "rank": 24,
-    "tier": 2,
-    "custom_value": 4348
-  },
-  {
-    "player_id": "6770",
-    "name": "Joe Burrow",
-    "position": "QB",
-    "team": "CIN",
-    "rank": 25,
-    "tier": 3,
-    "custom_value": 4308
-  },
-  {
-    "player_id": "6813",
-    "name": "Jonathan Taylor",
-    "position": "RB",
-    "team": "IND",
-    "rank": 26,
-    "tier": 3,
-    "custom_value": 4306
+    "custom_value": 4400
   },
   {
     "player_id": "9226",
     "name": "De'Von Achane",
     "position": "RB",
     "team": "MIA",
+    "rank": 23,
+    "tier": 2,
+    "custom_value": 4387
+  },
+  {
+    "player_id": "6770",
+    "name": "Joe Burrow",
+    "position": "QB",
+    "team": "CIN",
+    "rank": 24,
+    "tier": 2,
+    "custom_value": 4379
+  },
+  {
+    "player_id": "8137",
+    "name": "George Pickens",
+    "position": "WR",
+    "team": "DAL",
+    "rank": 25,
+    "tier": 3,
+    "custom_value": 4373
+  },
+  {
+    "player_id": "12526",
+    "name": "Tetairoa McMillan",
+    "position": "WR",
+    "team": "CAR",
+    "rank": 26,
+    "tier": 3,
+    "custom_value": 4337
+  },
+  {
+    "player_id": "12517",
+    "name": "Colston Loveland",
+    "position": "TE",
+    "team": "CHI",
     "rank": 27,
     "tier": 3,
-    "custom_value": 4285
+    "custom_value": 4263
   },
   {
-    "player_id": "8167",
-    "name": "Christian Watson",
+    "player_id": "7569",
+    "name": "Nico Collins",
     "position": "WR",
-    "team": "GB",
+    "team": "HOU",
     "rank": 28,
     "tier": 3,
-    "custom_value": 4242
+    "custom_value": 4232
   },
   {
-    "player_id": "13345",
-    "name": "Jonah Coleman",
+    "player_id": "6813",
+    "name": "Jonathan Taylor",
     "position": "RB",
-    "team": "DEN",
+    "team": "IND",
     "rank": 29,
     "tier": 3,
-    "custom_value": 4180
+    "custom_value": 4230
   },
   {
     "player_id": "9997",
@@ -267,16 +267,16 @@
     "team": "BAL",
     "rank": 30,
     "tier": 3,
-    "custom_value": 4168
+    "custom_value": 4207
   },
   {
-    "player_id": "12517",
-    "name": "Colston Loveland",
-    "position": "TE",
-    "team": "CHI",
+    "player_id": "8167",
+    "name": "Christian Watson",
+    "position": "WR",
+    "team": "GB",
     "rank": 31,
     "tier": 3,
-    "custom_value": 4155
+    "custom_value": 4199
   },
   {
     "player_id": "6801",
@@ -285,25 +285,25 @@
     "team": "CIN",
     "rank": 32,
     "tier": 3,
-    "custom_value": 4155
+    "custom_value": 4150
+  },
+  {
+    "player_id": "13345",
+    "name": "Jonah Coleman",
+    "position": "RB",
+    "team": "DEN",
+    "rank": 33,
+    "tier": 3,
+    "custom_value": 4056
   },
   {
     "player_id": "12519",
     "name": "Luther Burden III",
     "position": "WR",
     "team": "CHI",
-    "rank": 33,
-    "tier": 3,
-    "custom_value": 4139
-  },
-  {
-    "player_id": "7569",
-    "name": "Nico Collins",
-    "position": "WR",
-    "team": "HOU",
     "rank": 34,
     "tier": 3,
-    "custom_value": 4098
+    "custom_value": 4021
   },
   {
     "player_id": "11560",
@@ -312,43 +312,43 @@
     "team": "CHI",
     "rank": 35,
     "tier": 3,
-    "custom_value": 3939
-  },
-  {
-    "player_id": "7594",
-    "name": "Chuba Hubbard",
-    "position": "RB",
-    "team": "CAR",
-    "rank": 36,
-    "tier": 3,
-    "custom_value": 3807
+    "custom_value": 3971
   },
   {
     "player_id": "7588",
     "name": "Javonte Williams",
     "position": "RB",
     "team": "DAL",
+    "rank": 36,
+    "tier": 3,
+    "custom_value": 3886
+  },
+  {
+    "player_id": "7594",
+    "name": "Chuba Hubbard",
+    "position": "RB",
+    "team": "CAR",
     "rank": 37,
     "tier": 4,
-    "custom_value": 3799
+    "custom_value": 3850
+  },
+  {
+    "player_id": "8155",
+    "name": "Breece Hall",
+    "position": "RB",
+    "team": "NYJ",
+    "rank": 38,
+    "tier": 4,
+    "custom_value": 3834
   },
   {
     "player_id": "8146",
     "name": "Garrett Wilson",
     "position": "WR",
     "team": "NYJ",
-    "rank": 38,
-    "tier": 4,
-    "custom_value": 3769
-  },
-  {
-    "player_id": "12490",
-    "name": "Bhayshul Tuten",
-    "position": "RB",
-    "team": "JAX",
     "rank": 39,
     "tier": 4,
-    "custom_value": 3767
+    "custom_value": 3763
   },
   {
     "player_id": "8131",
@@ -357,25 +357,25 @@
     "team": "NYG",
     "rank": 40,
     "tier": 4,
-    "custom_value": 3712
+    "custom_value": 3758
   },
   {
-    "player_id": "8155",
-    "name": "Breece Hall",
+    "player_id": "12490",
+    "name": "Bhayshul Tuten",
     "position": "RB",
-    "team": "NYJ",
+    "team": "JAX",
     "rank": 41,
     "tier": 4,
-    "custom_value": 3656
+    "custom_value": 3694
   },
   {
-    "player_id": "8183",
-    "name": "Brock Purdy",
-    "position": "QB",
-    "team": "SF",
+    "player_id": "12506",
+    "name": "Harold Fannin Jr.",
+    "position": "TE",
+    "team": "CLE",
     "rank": 42,
     "tier": 4,
-    "custom_value": 3482
+    "custom_value": 3625
   },
   {
     "player_id": "13279",
@@ -384,16 +384,16 @@
     "team": "TEN",
     "rank": 43,
     "tier": 4,
-    "custom_value": 3474
+    "custom_value": 3537
   },
   {
-    "player_id": "12506",
-    "name": "Harold Fannin Jr.",
-    "position": "TE",
-    "team": "CLE",
+    "player_id": "8183",
+    "name": "Brock Purdy",
+    "position": "QB",
+    "team": "SF",
     "rank": 44,
     "tier": 4,
-    "custom_value": 3464
+    "custom_value": 3436
   },
   {
     "player_id": "11564",
@@ -402,7 +402,7 @@
     "team": "NE",
     "rank": 45,
     "tier": 4,
-    "custom_value": 3422
+    "custom_value": 3428
   },
   {
     "player_id": "7523",
@@ -411,124 +411,124 @@
     "team": "JAX",
     "rank": 46,
     "tier": 4,
-    "custom_value": 3378
-  },
-  {
-    "player_id": "12507",
-    "name": "Omarion Hampton",
-    "position": "RB",
-    "team": "LAC",
-    "rank": 47,
-    "tier": 4,
-    "custom_value": 3361
+    "custom_value": 3334
   },
   {
     "player_id": "9224",
     "name": "Chase Brown",
     "position": "RB",
     "team": "CIN",
-    "rank": 48,
+    "rank": 47,
     "tier": 4,
-    "custom_value": 3199
+    "custom_value": 3266
   },
   {
     "player_id": "12518",
     "name": "Tyler Warren",
     "position": "TE",
     "team": "IND",
-    "rank": 49,
-    "tier": 5,
-    "custom_value": 3179
+    "rank": 48,
+    "tier": 4,
+    "custom_value": 3223
   },
   {
-    "player_id": "13281",
-    "name": "Jordyn Tyson",
-    "position": "WR",
-    "team": "NO",
-    "rank": 50,
+    "player_id": "12507",
+    "name": "Omarion Hampton",
+    "position": "RB",
+    "team": "LAC",
+    "rank": 49,
     "tier": 5,
-    "custom_value": 3172
+    "custom_value": 3210
   },
   {
     "player_id": "6790",
     "name": "D'Andre Swift",
     "position": "RB",
     "team": "CHI",
-    "rank": 51,
+    "rank": 50,
     "tier": 5,
-    "custom_value": 3121
+    "custom_value": 3177
   },
   {
     "player_id": "8150",
     "name": "Kyren Williams",
     "position": "RB",
     "team": "LAR",
-    "rank": 52,
+    "rank": 51,
     "tier": 5,
-    "custom_value": 3115
-  },
-  {
-    "player_id": "10859",
-    "name": "Sam LaPorta",
-    "position": "TE",
-    "team": "DET",
-    "rank": 53,
-    "tier": 5,
-    "custom_value": 3092
-  },
-  {
-    "player_id": "12481",
-    "name": "Cam Skattebo",
-    "position": "RB",
-    "team": "NYG",
-    "rank": 54,
-    "tier": 5,
-    "custom_value": 3088
+    "custom_value": 3117
   },
   {
     "player_id": "11566",
     "name": "Jayden Daniels",
     "position": "QB",
     "team": "WAS",
-    "rank": 55,
+    "rank": 52,
     "tier": 5,
-    "custom_value": 3086
+    "custom_value": 3115
   },
   {
-    "player_id": "4046",
-    "name": "Patrick Mahomes",
-    "position": "QB",
-    "team": "KC",
-    "rank": 56,
-    "tier": 5,
-    "custom_value": 3048
-  },
-  {
-    "player_id": "7525",
-    "name": "DeVonta Smith",
+    "player_id": "13281",
+    "name": "Jordyn Tyson",
     "position": "WR",
-    "team": "PHI",
-    "rank": 57,
+    "team": "NO",
+    "rank": 53,
     "tier": 5,
-    "custom_value": 3046
+    "custom_value": 3114
   },
   {
     "player_id": "12512",
     "name": "Quinshon Judkins",
     "position": "RB",
     "team": "CLE",
-    "rank": 58,
+    "rank": 54,
     "tier": 5,
-    "custom_value": 3014
+    "custom_value": 3114
+  },
+  {
+    "player_id": "4046",
+    "name": "Patrick Mahomes",
+    "position": "QB",
+    "team": "KC",
+    "rank": 55,
+    "tier": 5,
+    "custom_value": 3049
+  },
+  {
+    "player_id": "7525",
+    "name": "DeVonta Smith",
+    "position": "WR",
+    "team": "PHI",
+    "rank": 56,
+    "tier": 5,
+    "custom_value": 3042
+  },
+  {
+    "player_id": "12481",
+    "name": "Cam Skattebo",
+    "position": "RB",
+    "team": "NYG",
+    "rank": 57,
+    "tier": 5,
+    "custom_value": 3040
   },
   {
     "player_id": "13337",
     "name": "Emmett Johnson",
     "position": "RB",
     "team": "KC",
+    "rank": 58,
+    "tier": 5,
+    "custom_value": 3026
+  },
+  {
+    "player_id": "10859",
+    "name": "Sam LaPorta",
+    "position": "TE",
+    "team": "DET",
     "rank": 59,
     "tier": 5,
-    "custom_value": 2953
+    "custom_value": 3023
   },
   {
     "player_id": "11586",
@@ -537,7 +537,7 @@
     "team": "LAR",
     "rank": 60,
     "tier": 5,
-    "custom_value": 2940
+    "custom_value": 2987
   },
   {
     "player_id": "6804",
@@ -546,79 +546,79 @@
     "team": "GB",
     "rank": 61,
     "tier": 6,
-    "custom_value": 2795
-  },
-  {
-    "player_id": "12514",
-    "name": "Emeka Egbuka",
-    "position": "WR",
-    "team": "TB",
-    "rank": 62,
-    "tier": 6,
-    "custom_value": 2790
-  },
-  {
-    "player_id": "9484",
-    "name": "Tucker Kraft",
-    "position": "TE",
-    "team": "GB",
-    "rank": 63,
-    "tier": 6,
-    "custom_value": 2790
+    "custom_value": 2757
   },
   {
     "player_id": "4217",
     "name": "George Kittle",
     "position": "TE",
     "team": "SF",
-    "rank": 64,
+    "rank": 62,
     "tier": 6,
-    "custom_value": 2779
-  },
-  {
-    "player_id": "8148",
-    "name": "Jameson Williams",
-    "position": "WR",
-    "team": "DET",
-    "rank": 65,
-    "tier": 6,
-    "custom_value": 2714
+    "custom_value": 2755
   },
   {
     "player_id": "3198",
     "name": "Derrick Henry",
     "position": "RB",
     "team": "BAL",
-    "rank": 66,
+    "rank": 63,
     "tier": 6,
-    "custom_value": 2713
+    "custom_value": 2736
+  },
+  {
+    "player_id": "8148",
+    "name": "Jameson Williams",
+    "position": "WR",
+    "team": "DET",
+    "rank": 64,
+    "tier": 6,
+    "custom_value": 2720
+  },
+  {
+    "player_id": "12514",
+    "name": "Emeka Egbuka",
+    "position": "WR",
+    "team": "TB",
+    "rank": 65,
+    "tier": 6,
+    "custom_value": 2715
   },
   {
     "player_id": "4881",
     "name": "Lamar Jackson",
     "position": "QB",
     "team": "BAL",
-    "rank": 67,
+    "rank": 66,
     "tier": 6,
-    "custom_value": 2687
+    "custom_value": 2706
   },
   {
-    "player_id": "8228",
-    "name": "Jaylen Warren",
-    "position": "RB",
-    "team": "PIT",
-    "rank": 68,
+    "player_id": "9484",
+    "name": "Tucker Kraft",
+    "position": "TE",
+    "team": "GB",
+    "rank": 67,
     "tier": 6,
-    "custom_value": 2678
+    "custom_value": 2702
   },
   {
     "player_id": "9758",
     "name": "C.J. Stroud",
     "position": "QB",
     "team": "HOU",
+    "rank": 68,
+    "tier": 6,
+    "custom_value": 2695
+  },
+  {
+    "player_id": "8228",
+    "name": "Jaylen Warren",
+    "position": "RB",
+    "team": "PIT",
     "rank": 69,
     "tier": 6,
-    "custom_value": 2673
+    "custom_value": 2676
   },
   {
     "player_id": "13298",
@@ -627,25 +627,25 @@
     "team": "CLE",
     "rank": 70,
     "tier": 6,
-    "custom_value": 2587
-  },
-  {
-    "player_id": "10229",
-    "name": "Rashee Rice",
-    "position": "WR",
-    "team": "KC",
-    "rank": 71,
-    "tier": 6,
-    "custom_value": 2584
+    "custom_value": 2656
   },
   {
     "player_id": "11620",
     "name": "Rome Odunze",
     "position": "WR",
     "team": "CHI",
+    "rank": 71,
+    "tier": 6,
+    "custom_value": 2635
+  },
+  {
+    "player_id": "11635",
+    "name": "Ladd McConkey",
+    "position": "WR",
+    "team": "LAC",
     "rank": 72,
     "tier": 6,
-    "custom_value": 2579
+    "custom_value": 2611
   },
   {
     "player_id": "13286",
@@ -654,7 +654,7 @@
     "team": "SEA",
     "rank": 73,
     "tier": 7,
-    "custom_value": 2578
+    "custom_value": 2593
   },
   {
     "player_id": "4866",
@@ -663,16 +663,16 @@
     "team": "PHI",
     "rank": 74,
     "tier": 7,
-    "custom_value": 2494
+    "custom_value": 2499
   },
   {
-    "player_id": "11635",
-    "name": "Ladd McConkey",
+    "player_id": "10229",
+    "name": "Rashee Rice",
     "position": "WR",
-    "team": "LAC",
+    "team": "KC",
     "rank": 75,
     "tier": 7,
-    "custom_value": 2459
+    "custom_value": 2495
   },
   {
     "player_id": "13269",
@@ -681,7 +681,7 @@
     "team": "LV",
     "rank": 76,
     "tier": 7,
-    "custom_value": 2382
+    "custom_value": 2397
   },
   {
     "player_id": "13346",
@@ -690,43 +690,43 @@
     "team": "CLE",
     "rank": 77,
     "tier": 7,
-    "custom_value": 2381
-  },
-  {
-    "player_id": "3294",
-    "name": "Dak Prescott",
-    "position": "QB",
-    "team": "DAL",
-    "rank": 78,
-    "tier": 7,
-    "custom_value": 2363
+    "custom_value": 2338
   },
   {
     "player_id": "13294",
     "name": "Makai Lemon",
     "position": "WR",
     "team": "PHI",
-    "rank": 79,
+    "rank": 78,
     "tier": 7,
-    "custom_value": 2298
+    "custom_value": 2326
   },
   {
-    "player_id": "5967",
-    "name": "Tony Pollard",
-    "position": "RB",
-    "team": "TEN",
-    "rank": 80,
+    "player_id": "3294",
+    "name": "Dak Prescott",
+    "position": "QB",
+    "team": "DAL",
+    "rank": 79,
     "tier": 7,
-    "custom_value": 2295
+    "custom_value": 2304
   },
   {
     "player_id": "5850",
     "name": "Josh Jacobs",
     "position": "RB",
     "team": "GB",
+    "rank": 80,
+    "tier": 7,
+    "custom_value": 2247
+  },
+  {
+    "player_id": "5967",
+    "name": "Tony Pollard",
+    "position": "RB",
+    "team": "TEN",
     "rank": 81,
     "tier": 7,
-    "custom_value": 2283
+    "custom_value": 2209
   },
   {
     "player_id": "4983",
@@ -735,43 +735,43 @@
     "team": "BUF",
     "rank": 82,
     "tier": 7,
-    "custom_value": 2250
-  },
-  {
-    "player_id": "2216",
-    "name": "Mike Evans",
-    "position": "WR",
-    "team": "SF",
-    "rank": 83,
-    "tier": 7,
-    "custom_value": 2220
-  },
-  {
-    "player_id": "10232",
-    "name": "Michael Wilson",
-    "position": "WR",
-    "team": "ARI",
-    "rank": 84,
-    "tier": 7,
-    "custom_value": 2131
+    "custom_value": 2199
   },
   {
     "player_id": "13330",
     "name": "Kenyon Sadiq",
     "position": "TE",
     "team": "NYJ",
-    "rank": 85,
-    "tier": 8,
-    "custom_value": 2110
+    "rank": 83,
+    "tier": 7,
+    "custom_value": 2139
   },
   {
     "player_id": "13301",
     "name": "Antonio Williams",
     "position": "WR",
     "team": "WAS",
+    "rank": 84,
+    "tier": 7,
+    "custom_value": 2132
+  },
+  {
+    "player_id": "13276",
+    "name": "Omar Cooper Jr.",
+    "position": "WR",
+    "team": "NYJ",
+    "rank": 85,
+    "tier": 8,
+    "custom_value": 2130
+  },
+  {
+    "player_id": "9753",
+    "name": "Zach Charbonnet",
+    "position": "RB",
+    "team": "SEA",
     "rank": 86,
     "tier": 8,
-    "custom_value": 2101
+    "custom_value": 2118
   },
   {
     "player_id": "3163",
@@ -780,88 +780,88 @@
     "team": "DET",
     "rank": 87,
     "tier": 8,
-    "custom_value": 2100
-  },
-  {
-    "player_id": "13276",
-    "name": "Omar Cooper Jr.",
-    "position": "WR",
-    "team": "NYJ",
-    "rank": 88,
-    "tier": 8,
-    "custom_value": 2080
-  },
-  {
-    "player_id": "9753",
-    "name": "Zach Charbonnet",
-    "position": "RB",
-    "team": "SEA",
-    "rank": 89,
-    "tier": 8,
-    "custom_value": 2049
+    "custom_value": 2090
   },
   {
     "player_id": "12508",
     "name": "Jaxson Dart",
     "position": "QB",
     "team": "NYG",
-    "rank": 90,
+    "rank": 88,
     "tier": 8,
-    "custom_value": 2026
+    "custom_value": 2089
   },
   {
-    "player_id": "7543",
-    "name": "Travis Etienne Jr.",
-    "position": "RB",
-    "team": "NO",
-    "rank": 91,
+    "player_id": "2216",
+    "name": "Mike Evans",
+    "position": "WR",
+    "team": "SF",
+    "rank": 89,
     "tier": 8,
-    "custom_value": 2021
-  },
-  {
-    "player_id": "11576",
-    "name": "Braelon Allen",
-    "position": "RB",
-    "team": "NYJ",
-    "rank": 92,
-    "tier": 8,
-    "custom_value": 2007
-  },
-  {
-    "player_id": "12529",
-    "name": "TreVeyon Henderson",
-    "position": "RB",
-    "team": "NE",
-    "rank": 93,
-    "tier": 8,
-    "custom_value": 1981
+    "custom_value": 2077
   },
   {
     "player_id": "2133",
     "name": "Davante Adams",
     "position": "WR",
     "team": "LAR",
-    "rank": 94,
+    "rank": 90,
     "tier": 8,
-    "custom_value": 1980
+    "custom_value": 2072
   },
   {
-    "player_id": "12495",
-    "name": "Ollie Gordon II",
-    "position": "RB",
-    "team": "MIA",
-    "rank": 95,
+    "player_id": "10232",
+    "name": "Michael Wilson",
+    "position": "WR",
+    "team": "ARI",
+    "rank": 91,
     "tier": 8,
-    "custom_value": 1963
+    "custom_value": 2061
+  },
+  {
+    "player_id": "7543",
+    "name": "Travis Etienne Jr.",
+    "position": "RB",
+    "team": "NO",
+    "rank": 92,
+    "tier": 8,
+    "custom_value": 2061
+  },
+  {
+    "player_id": "11576",
+    "name": "Braelon Allen",
+    "position": "RB",
+    "team": "NYJ",
+    "rank": 93,
+    "tier": 8,
+    "custom_value": 2027
   },
   {
     "player_id": "10236",
     "name": "Dalton Kincaid",
     "position": "TE",
     "team": "BUF",
+    "rank": 94,
+    "tier": 8,
+    "custom_value": 2006
+  },
+  {
+    "player_id": "5859",
+    "name": "A.J. Brown",
+    "position": "WR",
+    "team": "NE",
+    "rank": 95,
+    "tier": 8,
+    "custom_value": 1986
+  },
+  {
+    "player_id": "12529",
+    "name": "TreVeyon Henderson",
+    "position": "RB",
+    "team": "NE",
     "rank": 96,
     "tier": 8,
-    "custom_value": 1953
+    "custom_value": 1951
   },
   {
     "player_id": "12534",
@@ -870,250 +870,250 @@
     "team": "CHI",
     "rank": 97,
     "tier": 9,
-    "custom_value": 1944
-  },
-  {
-    "player_id": "11563",
-    "name": "Bo Nix",
-    "position": "QB",
-    "team": "DEN",
-    "rank": 98,
-    "tier": 9,
-    "custom_value": 1932
+    "custom_value": 1936
   },
   {
     "player_id": "9500",
     "name": "Josh Downs",
     "position": "WR",
     "team": "KC",
+    "rank": 98,
+    "tier": 9,
+    "custom_value": 1911
+  },
+  {
+    "player_id": "11563",
+    "name": "Bo Nix",
+    "position": "QB",
+    "team": "DEN",
     "rank": 99,
     "tier": 9,
-    "custom_value": 1924
+    "custom_value": 1884
   },
   {
-    "player_id": "5859",
-    "name": "A.J. Brown",
-    "position": "WR",
-    "team": "NE",
+    "player_id": "12495",
+    "name": "Ollie Gordon II",
+    "position": "RB",
+    "team": "MIA",
     "rank": 100,
     "tier": 9,
-    "custom_value": 1862
-  },
-  {
-    "player_id": "7553",
-    "name": "Kyle Pitts Sr.",
-    "position": "TE",
-    "team": "ATL",
-    "rank": 101,
-    "tier": 9,
-    "custom_value": 1829
-  },
-  {
-    "player_id": "7611",
-    "name": "Rhamondre Stevenson",
-    "position": "RB",
-    "team": "NE",
-    "rank": 102,
-    "tier": 9,
-    "custom_value": 1826
+    "custom_value": 1882
   },
   {
     "player_id": "7526",
     "name": "Jaylen Waddle",
     "position": "WR",
     "team": "DEN",
-    "rank": 103,
+    "rank": 101,
     "tier": 9,
-    "custom_value": 1823
+    "custom_value": 1868
   },
   {
-    "player_id": "9228",
-    "name": "Bryce Young",
-    "position": "QB",
-    "team": "CAR",
-    "rank": 104,
+    "player_id": "7553",
+    "name": "Kyle Pitts Sr.",
+    "position": "TE",
+    "team": "ATL",
+    "rank": 102,
     "tier": 9,
-    "custom_value": 1804
+    "custom_value": 1861
   },
   {
     "player_id": "5844",
     "name": "T.J. Hockenson",
     "position": "TE",
     "team": "MIN",
-    "rank": 105,
+    "rank": 103,
     "tier": 9,
-    "custom_value": 1791
+    "custom_value": 1837
   },
   {
-    "player_id": "1466",
-    "name": "Travis Kelce",
-    "position": "TE",
-    "team": "KC",
-    "rank": 106,
+    "player_id": "7611",
+    "name": "Rhamondre Stevenson",
+    "position": "RB",
+    "team": "NE",
+    "rank": 104,
     "tier": 9,
-    "custom_value": 1782
+    "custom_value": 1824
   },
   {
     "player_id": "6904",
     "name": "Jalen Hurts",
     "position": "QB",
     "team": "PHI",
-    "rank": 107,
+    "rank": 105,
     "tier": 9,
-    "custom_value": 1775
+    "custom_value": 1779
   },
   {
     "player_id": "6797",
     "name": "Justin Herbert",
     "position": "QB",
     "team": "LAC",
-    "rank": 108,
+    "rank": 106,
     "tier": 9,
-    "custom_value": 1744
+    "custom_value": 1770
   },
   {
-    "player_id": "9756",
-    "name": "Jordan Addison",
-    "position": "WR",
-    "team": "MIN",
-    "rank": 109,
-    "tier": 10,
-    "custom_value": 1733
-  },
-  {
-    "player_id": "13414",
-    "name": "Kaelon Black",
-    "position": "RB",
-    "team": "SF",
-    "rank": 110,
-    "tier": 10,
-    "custom_value": 1717
-  },
-  {
-    "player_id": "11646",
-    "name": "Jalen Coker",
-    "position": "WR",
-    "team": "CAR",
-    "rank": 111,
-    "tier": 10,
-    "custom_value": 1706
-  },
-  {
-    "player_id": "13296",
-    "name": "Caleb Douglas",
-    "position": "WR",
-    "team": "MIA",
-    "rank": 112,
-    "tier": 10,
-    "custom_value": 1703
-  },
-  {
-    "player_id": "12489",
-    "name": "RJ Harvey",
-    "position": "RB",
-    "team": "DEN",
-    "rank": 113,
-    "tier": 10,
-    "custom_value": 1694
-  },
-  {
-    "player_id": "12545",
-    "name": "Tyler Shough",
+    "player_id": "9228",
+    "name": "Bryce Young",
     "position": "QB",
-    "team": "NO",
-    "rank": 114,
-    "tier": 10,
-    "custom_value": 1689
+    "team": "CAR",
+    "rank": 107,
+    "tier": 9,
+    "custom_value": 1762
   },
   {
     "player_id": "13417",
     "name": "De'Zhaun Stribling",
     "position": "WR",
     "team": "SF",
-    "rank": 115,
-    "tier": 10,
-    "custom_value": 1684
+    "rank": 108,
+    "tier": 9,
+    "custom_value": 1757
   },
   {
     "player_id": "5892",
     "name": "David Montgomery",
     "position": "RB",
     "team": "HOU",
+    "rank": 109,
+    "tier": 10,
+    "custom_value": 1741
+  },
+  {
+    "player_id": "9756",
+    "name": "Jordan Addison",
+    "position": "WR",
+    "team": "MIN",
+    "rank": 110,
+    "tier": 10,
+    "custom_value": 1731
+  },
+  {
+    "player_id": "1466",
+    "name": "Travis Kelce",
+    "position": "TE",
+    "team": "KC",
+    "rank": 111,
+    "tier": 10,
+    "custom_value": 1726
+  },
+  {
+    "player_id": "12545",
+    "name": "Tyler Shough",
+    "position": "QB",
+    "team": "NO",
+    "rank": 112,
+    "tier": 10,
+    "custom_value": 1716
+  },
+  {
+    "player_id": "11646",
+    "name": "Jalen Coker",
+    "position": "WR",
+    "team": "CAR",
+    "rank": 113,
+    "tier": 10,
+    "custom_value": 1712
+  },
+  {
+    "player_id": "13296",
+    "name": "Caleb Douglas",
+    "position": "WR",
+    "team": "MIA",
+    "rank": 114,
+    "tier": 10,
+    "custom_value": 1709
+  },
+  {
+    "player_id": "12489",
+    "name": "RJ Harvey",
+    "position": "RB",
+    "team": "DEN",
+    "rank": 115,
+    "tier": 10,
+    "custom_value": 1697
+  },
+  {
+    "player_id": "13414",
+    "name": "Kaelon Black",
+    "position": "RB",
+    "team": "SF",
     "rank": 116,
     "tier": 10,
-    "custom_value": 1671
-  },
-  {
-    "player_id": "8142",
-    "name": "Alec Pierce",
-    "position": "WR",
-    "team": "IND",
-    "rank": 117,
-    "tier": 10,
-    "custom_value": 1666
-  },
-  {
-    "player_id": "11628",
-    "name": "Marvin Harrison Jr.",
-    "position": "WR",
-    "team": "HOU",
-    "rank": 118,
-    "tier": 10,
-    "custom_value": 1663
-  },
-  {
-    "player_id": "9480",
-    "name": "Brenton Strange",
-    "position": "TE",
-    "team": "JAX",
-    "rank": 119,
-    "tier": 10,
-    "custom_value": 1656
-  },
-  {
-    "player_id": "12533",
-    "name": "Jacory Croskey-Merritt",
-    "position": "RB",
-    "team": "WAS",
-    "rank": 120,
-    "tier": 10,
-    "custom_value": 1639
+    "custom_value": 1684
   },
   {
     "player_id": "11631",
     "name": "Brian Thomas Jr.",
     "position": "WR",
     "team": "JAX",
-    "rank": 121,
-    "tier": 11,
-    "custom_value": 1608
+    "rank": 117,
+    "tier": 10,
+    "custom_value": 1677
+  },
+  {
+    "player_id": "8142",
+    "name": "Alec Pierce",
+    "position": "WR",
+    "team": "IND",
+    "rank": 118,
+    "tier": 10,
+    "custom_value": 1674
   },
   {
     "player_id": "12522",
     "name": "Cam Ward",
     "position": "QB",
     "team": "TEN",
-    "rank": 122,
-    "tier": 11,
-    "custom_value": 1564
+    "rank": 119,
+    "tier": 10,
+    "custom_value": 1656
   },
   {
-    "player_id": "12487",
-    "name": "Terrance Ferguson",
+    "player_id": "11628",
+    "name": "Marvin Harrison Jr.",
+    "position": "WR",
+    "team": "HOU",
+    "rank": 120,
+    "tier": 10,
+    "custom_value": 1651
+  },
+  {
+    "player_id": "9480",
+    "name": "Brenton Strange",
     "position": "TE",
-    "team": "LAR",
-    "rank": 123,
+    "team": "JAX",
+    "rank": 121,
     "tier": 11,
-    "custom_value": 1563
+    "custom_value": 1645
+  },
+  {
+    "player_id": "12533",
+    "name": "Jacory Croskey-Merritt",
+    "position": "RB",
+    "team": "WAS",
+    "rank": 122,
+    "tier": 11,
+    "custom_value": 1622
   },
   {
     "player_id": "13274",
     "name": "Germie Bernard",
     "position": "WR",
     "team": "PIT",
+    "rank": 123,
+    "tier": 11,
+    "custom_value": 1596
+  },
+  {
+    "player_id": "12487",
+    "name": "Terrance Ferguson",
+    "position": "TE",
+    "team": "LAR",
     "rank": 124,
     "tier": 11,
-    "custom_value": 1548
+    "custom_value": 1596
   },
   {
     "player_id": "2449",
@@ -1122,7 +1122,7 @@
     "team": "WAS",
     "rank": 125,
     "tier": 11,
-    "custom_value": 1516
+    "custom_value": 1537
   },
   {
     "player_id": "13305",
@@ -1131,7 +1131,7 @@
     "team": "LV",
     "rank": 126,
     "tier": 11,
-    "custom_value": 1466
+    "custom_value": 1521
   },
   {
     "player_id": "8210",
@@ -1140,7 +1140,7 @@
     "team": "WAS",
     "rank": 127,
     "tier": 11,
-    "custom_value": 1463
+    "custom_value": 1443
   },
   {
     "player_id": "5846",
@@ -1149,7 +1149,7 @@
     "team": "PIT",
     "rank": 128,
     "tier": 11,
-    "custom_value": 1411
+    "custom_value": 1415
   },
   {
     "player_id": "13349",
@@ -1158,223 +1158,223 @@
     "team": "PHI",
     "rank": 129,
     "tier": 11,
-    "custom_value": 1403
-  },
-  {
-    "player_id": "7567",
-    "name": "Kenny Gainwell",
-    "position": "RB",
-    "team": "TB",
-    "rank": 130,
-    "tier": 11,
-    "custom_value": 1391
-  },
-  {
-    "player_id": "12474",
-    "name": "Woody Marks",
-    "position": "RB",
-    "team": "HOU",
-    "rank": 131,
-    "tier": 11,
-    "custom_value": 1391
-  },
-  {
-    "player_id": "12484",
-    "name": "Jayden Higgins",
-    "position": "WR",
-    "team": "HOU",
-    "rank": 132,
-    "tier": 11,
-    "custom_value": 1389
-  },
-  {
-    "player_id": "11583",
-    "name": "Jonathon Brooks",
-    "position": "RB",
-    "team": "CAR",
-    "rank": 133,
-    "tier": 12,
-    "custom_value": 1358
-  },
-  {
-    "player_id": "7600",
-    "name": "Pat Freiermuth",
-    "position": "TE",
-    "team": "PIT",
-    "rank": 134,
-    "tier": 12,
-    "custom_value": 1352
-  },
-  {
-    "player_id": "11638",
-    "name": "Ricky Pearsall",
-    "position": "WR",
-    "team": "SF",
-    "rank": 135,
-    "tier": 12,
-    "custom_value": 1352
-  },
-  {
-    "player_id": "5012",
-    "name": "Mark Andrews",
-    "position": "TE",
-    "team": "BAL",
-    "rank": 136,
-    "tier": 12,
-    "custom_value": 1343
-  },
-  {
-    "player_id": "7021",
-    "name": "Rico Dowdle",
-    "position": "RB",
-    "team": "PIT",
-    "rank": 137,
-    "tier": 12,
-    "custom_value": 1333
-  },
-  {
-    "player_id": "9482",
-    "name": "Michael Mayer",
-    "position": "TE",
-    "team": "LV",
-    "rank": 138,
-    "tier": 12,
-    "custom_value": 1332
-  },
-  {
-    "player_id": "13421",
-    "name": "Eli Raridon",
-    "position": "TE",
-    "team": "NE",
-    "rank": 139,
-    "tier": 12,
-    "custom_value": 1331
-  },
-  {
-    "player_id": "10219",
-    "name": "Chris Rodriguez Jr.",
-    "position": "RB",
-    "team": "JAX",
-    "rank": 140,
-    "tier": 12,
-    "custom_value": 1319
-  },
-  {
-    "player_id": "13293",
-    "name": "Ja'Kobi Lane",
-    "position": "WR",
-    "team": "BAL",
-    "rank": 141,
-    "tier": 12,
-    "custom_value": 1306
-  },
-  {
-    "player_id": "12469",
-    "name": "Dylan Sampson",
-    "position": "RB",
-    "team": "CLE",
-    "rank": 142,
-    "tier": 12,
-    "custom_value": 1296
-  },
-  {
-    "player_id": "5872",
-    "name": "Deebo Samuel Sr.",
-    "position": "WR",
-    "team": "SF",
-    "rank": 143,
-    "tier": 12,
-    "custom_value": 1291
-  },
-  {
-    "player_id": "5022",
-    "name": "Dallas Goedert",
-    "position": "TE",
-    "team": "PHI",
-    "rank": 144,
-    "tier": 12,
-    "custom_value": 1286
-  },
-  {
-    "player_id": "4199",
-    "name": "Aaron Jones Sr.",
-    "position": "RB",
-    "team": "MIN",
-    "rank": 145,
-    "tier": 13,
-    "custom_value": 1286
-  },
-  {
-    "player_id": "8126",
-    "name": "Wan'Dale Robinson",
-    "position": "WR",
-    "team": "TEN",
-    "rank": 146,
-    "tier": 13,
-    "custom_value": 1283
-  },
-  {
-    "player_id": "8134",
-    "name": "Khalil Shakir",
-    "position": "WR",
-    "team": "BUF",
-    "rank": 147,
-    "tier": 13,
-    "custom_value": 1281
-  },
-  {
-    "player_id": "9502",
-    "name": "Tank Dell",
-    "position": "WR",
-    "team": "HOU",
-    "rank": 148,
-    "tier": 13,
-    "custom_value": 1279
+    "custom_value": 1409
   },
   {
     "player_id": "5947",
     "name": "Jakobi Meyers",
     "position": "WR",
     "team": "JAX",
-    "rank": 149,
+    "rank": 130,
+    "tier": 11,
+    "custom_value": 1407
+  },
+  {
+    "player_id": "12484",
+    "name": "Jayden Higgins",
+    "position": "WR",
+    "team": "HOU",
+    "rank": 131,
+    "tier": 11,
+    "custom_value": 1390
+  },
+  {
+    "player_id": "7600",
+    "name": "Pat Freiermuth",
+    "position": "TE",
+    "team": "PIT",
+    "rank": 132,
+    "tier": 11,
+    "custom_value": 1372
+  },
+  {
+    "player_id": "7567",
+    "name": "Kenny Gainwell",
+    "position": "RB",
+    "team": "TB",
+    "rank": 133,
+    "tier": 12,
+    "custom_value": 1365
+  },
+  {
+    "player_id": "12474",
+    "name": "Woody Marks",
+    "position": "RB",
+    "team": "HOU",
+    "rank": 134,
+    "tier": 12,
+    "custom_value": 1347
+  },
+  {
+    "player_id": "4199",
+    "name": "Aaron Jones Sr.",
+    "position": "RB",
+    "team": "MIN",
+    "rank": 135,
+    "tier": 12,
+    "custom_value": 1328
+  },
+  {
+    "player_id": "7021",
+    "name": "Rico Dowdle",
+    "position": "RB",
+    "team": "PIT",
+    "rank": 136,
+    "tier": 12,
+    "custom_value": 1323
+  },
+  {
+    "player_id": "5012",
+    "name": "Mark Andrews",
+    "position": "TE",
+    "team": "BAL",
+    "rank": 137,
+    "tier": 12,
+    "custom_value": 1320
+  },
+  {
+    "player_id": "11638",
+    "name": "Ricky Pearsall",
+    "position": "WR",
+    "team": "SF",
+    "rank": 138,
+    "tier": 12,
+    "custom_value": 1315
+  },
+  {
+    "player_id": "11583",
+    "name": "Jonathon Brooks",
+    "position": "RB",
+    "team": "CAR",
+    "rank": 139,
+    "tier": 12,
+    "custom_value": 1310
+  },
+  {
+    "player_id": "13293",
+    "name": "Ja'Kobi Lane",
+    "position": "WR",
+    "team": "BAL",
+    "rank": 140,
+    "tier": 12,
+    "custom_value": 1309
+  },
+  {
+    "player_id": "12469",
+    "name": "Dylan Sampson",
+    "position": "RB",
+    "team": "CLE",
+    "rank": 141,
+    "tier": 12,
+    "custom_value": 1301
+  },
+  {
+    "player_id": "9502",
+    "name": "Tank Dell",
+    "position": "WR",
+    "team": "HOU",
+    "rank": 142,
+    "tier": 12,
+    "custom_value": 1301
+  },
+  {
+    "player_id": "9482",
+    "name": "Michael Mayer",
+    "position": "TE",
+    "team": "LV",
+    "rank": 143,
+    "tier": 12,
+    "custom_value": 1295
+  },
+  {
+    "player_id": "10219",
+    "name": "Chris Rodriguez Jr.",
+    "position": "RB",
+    "team": "JAX",
+    "rank": 144,
+    "tier": 12,
+    "custom_value": 1294
+  },
+  {
+    "player_id": "13421",
+    "name": "Eli Raridon",
+    "position": "TE",
+    "team": "NE",
+    "rank": 145,
     "tier": 13,
-    "custom_value": 1279
+    "custom_value": 1281
   },
   {
     "player_id": "13285",
     "name": "Malachi Fields",
     "position": "WR",
     "team": "NYG",
+    "rank": 146,
+    "tier": 13,
+    "custom_value": 1275
+  },
+  {
+    "player_id": "8126",
+    "name": "Wan'Dale Robinson",
+    "position": "WR",
+    "team": "TEN",
+    "rank": 147,
+    "tier": 13,
+    "custom_value": 1266
+  },
+  {
+    "player_id": "8134",
+    "name": "Khalil Shakir",
+    "position": "WR",
+    "team": "BUF",
+    "rank": 148,
+    "tier": 13,
+    "custom_value": 1256
+  },
+  {
+    "player_id": "5022",
+    "name": "Dallas Goedert",
+    "position": "TE",
+    "team": "PHI",
+    "rank": 149,
+    "tier": 13,
+    "custom_value": 1251
+  },
+  {
+    "player_id": "5872",
+    "name": "Deebo Samuel Sr.",
+    "position": "WR",
+    "team": "SF",
     "rank": 150,
     "tier": 13,
-    "custom_value": 1261
+    "custom_value": 1249
   },
   {
-    "player_id": "8408",
-    "name": "Jordan Mason",
-    "position": "RB",
-    "team": "MIN",
+    "player_id": "4943",
+    "name": "Sam Darnold",
+    "position": "QB",
+    "team": "SEA",
     "rank": 151,
     "tier": 13,
-    "custom_value": 1255
-  },
-  {
-    "player_id": "4892",
-    "name": "Baker Mayfield",
-    "position": "QB",
-    "team": "TB",
-    "rank": 152,
-    "tier": 13,
-    "custom_value": 1236
+    "custom_value": 1240
   },
   {
     "player_id": "6803",
     "name": "Brandon Aiyuk",
     "position": "WR",
     "team": "SF",
-    "rank": 153,
+    "rank": 152,
     "tier": 13,
     "custom_value": 1236
+  },
+  {
+    "player_id": "12493",
+    "name": "Oronde Gadsden",
+    "position": "TE",
+    "team": "LAC",
+    "rank": 153,
+    "tier": 13,
+    "custom_value": 1235
   },
   {
     "player_id": "12492",
@@ -1383,148 +1383,148 @@
     "team": "DEN",
     "rank": 154,
     "tier": 13,
-    "custom_value": 1234
+    "custom_value": 1228
   },
   {
-    "player_id": "13424",
-    "name": "Seth McGowan",
+    "player_id": "8408",
+    "name": "Jordan Mason",
     "position": "RB",
-    "team": "IND",
+    "team": "MIN",
     "rank": 155,
     "tier": 13,
-    "custom_value": 1227
+    "custom_value": 1226
   },
   {
-    "player_id": "12493",
-    "name": "Oronde Gadsden",
-    "position": "TE",
-    "team": "LAC",
+    "player_id": "4892",
+    "name": "Baker Mayfield",
+    "position": "QB",
+    "team": "TB",
     "rank": 156,
     "tier": 13,
-    "custom_value": 1227
-  },
-  {
-    "player_id": "10213",
-    "name": "Tre Tucker",
-    "position": "WR",
-    "team": "LV",
-    "rank": 157,
-    "tier": 14,
-    "custom_value": 1220
-  },
-  {
-    "player_id": "4943",
-    "name": "Sam Darnold",
-    "position": "QB",
-    "team": "SEA",
-    "rank": 158,
-    "tier": 14,
-    "custom_value": 1217
+    "custom_value": 1222
   },
   {
     "player_id": "8132",
     "name": "Tyler Allgeier",
     "position": "RB",
     "team": "ARI",
-    "rank": 159,
+    "rank": 157,
     "tier": 14,
-    "custom_value": 1207
-  },
-  {
-    "player_id": "11783",
-    "name": "Ryan Flournoy",
-    "position": "WR",
-    "team": "DAL",
-    "rank": 160,
-    "tier": 14,
-    "custom_value": 1201
-  },
-  {
-    "player_id": "8121",
-    "name": "Romeo Doubs",
-    "position": "WR",
-    "team": "NE",
-    "rank": 161,
-    "tier": 14,
-    "custom_value": 1192
-  },
-  {
-    "player_id": "11610",
-    "name": "Malik Washington",
-    "position": "WR",
-    "team": "MIA",
-    "rank": 162,
-    "tier": 14,
-    "custom_value": 1190
-  },
-  {
-    "player_id": "4993",
-    "name": "Mike Gesicki",
-    "position": "TE",
-    "team": "CIN",
-    "rank": 163,
-    "tier": 14,
-    "custom_value": 1189
-  },
-  {
-    "player_id": "6819",
-    "name": "Michael Pittman Jr.",
-    "position": "WR",
-    "team": "PIT",
-    "rank": 164,
-    "tier": 14,
-    "custom_value": 1187
-  },
-  {
-    "player_id": "11625",
-    "name": "Adonai Mitchell",
-    "position": "WR",
-    "team": "NYJ",
-    "rank": 165,
-    "tier": 14,
-    "custom_value": 1180
-  },
-  {
-    "player_id": "421",
-    "name": "Matthew Stafford",
-    "position": "QB",
-    "team": "LAR",
-    "rank": 166,
-    "tier": 14,
-    "custom_value": 1173
-  },
-  {
-    "player_id": "11624",
-    "name": "Xavier Worthy",
-    "position": "WR",
-    "team": "KC",
-    "rank": 167,
-    "tier": 14,
-    "custom_value": 1171
+    "custom_value": 1217
   },
   {
     "player_id": "13311",
     "name": "Chris Bell",
     "position": "WR",
     "team": "MIA",
-    "rank": 168,
+    "rank": 158,
     "tier": 14,
-    "custom_value": 1165
+    "custom_value": 1211
   },
   {
-    "player_id": "5927",
-    "name": "Terry McLaurin",
+    "player_id": "11610",
+    "name": "Malik Washington",
     "position": "WR",
-    "team": "WAS",
-    "rank": 169,
-    "tier": 15,
-    "custom_value": 1150
+    "team": "MIA",
+    "rank": 159,
+    "tier": 14,
+    "custom_value": 1211
+  },
+  {
+    "player_id": "13424",
+    "name": "Seth McGowan",
+    "position": "RB",
+    "team": "IND",
+    "rank": 160,
+    "tier": 14,
+    "custom_value": 1209
+  },
+  {
+    "player_id": "4993",
+    "name": "Mike Gesicki",
+    "position": "TE",
+    "team": "CIN",
+    "rank": 161,
+    "tier": 14,
+    "custom_value": 1209
+  },
+  {
+    "player_id": "8121",
+    "name": "Romeo Doubs",
+    "position": "WR",
+    "team": "NE",
+    "rank": 162,
+    "tier": 14,
+    "custom_value": 1196
+  },
+  {
+    "player_id": "10213",
+    "name": "Tre Tucker",
+    "position": "WR",
+    "team": "LV",
+    "rank": 163,
+    "tier": 14,
+    "custom_value": 1192
+  },
+  {
+    "player_id": "11783",
+    "name": "Ryan Flournoy",
+    "position": "WR",
+    "team": "DAL",
+    "rank": 164,
+    "tier": 14,
+    "custom_value": 1185
+  },
+  {
+    "player_id": "11624",
+    "name": "Xavier Worthy",
+    "position": "WR",
+    "team": "KC",
+    "rank": 165,
+    "tier": 14,
+    "custom_value": 1181
+  },
+  {
+    "player_id": "8110",
+    "name": "Jake Ferguson",
+    "position": "TE",
+    "team": "DAL",
+    "rank": 166,
+    "tier": 14,
+    "custom_value": 1175
   },
   {
     "player_id": "13317",
     "name": "Ted Hurst III",
     "position": "WR",
     "team": "TB",
+    "rank": 167,
+    "tier": 14,
+    "custom_value": 1148
+  },
+  {
+    "player_id": "421",
+    "name": "Matthew Stafford",
+    "position": "QB",
+    "team": "LAR",
+    "rank": 168,
+    "tier": 14,
+    "custom_value": 1139
+  },
+  {
+    "player_id": "6819",
+    "name": "Michael Pittman Jr.",
+    "position": "WR",
+    "team": "PIT",
+    "rank": 169,
+    "tier": 15,
+    "custom_value": 1134
+  },
+  {
+    "player_id": "11625",
+    "name": "Adonai Mitchell",
+    "position": "WR",
+    "team": "NYJ",
     "rank": 170,
     "tier": 15,
     "custom_value": 1132
@@ -1536,16 +1536,16 @@
     "team": "NYG",
     "rank": 171,
     "tier": 15,
-    "custom_value": 1122
+    "custom_value": 1127
   },
   {
-    "player_id": "8136",
-    "name": "Rachaad White",
-    "position": "RB",
-    "team": "WAS",
+    "player_id": "9754",
+    "name": "Quentin Johnston",
+    "position": "WR",
+    "team": "LAC",
     "rank": 172,
     "tier": 15,
-    "custom_value": 1105
+    "custom_value": 1118
   },
   {
     "player_id": "10222",
@@ -1554,59 +1554,50 @@
     "team": "GB",
     "rank": 173,
     "tier": 15,
-    "custom_value": 1095
+    "custom_value": 1108
   },
   {
-    "player_id": "11603",
-    "name": "AJ Barner",
-    "position": "TE",
-    "team": "SEA",
+    "player_id": "11559",
+    "name": "Michael Penix Jr.",
+    "position": "QB",
+    "team": "ATL",
     "rank": 174,
     "tier": 15,
-    "custom_value": 1094
+    "custom_value": 1090
   },
   {
-    "player_id": "9754",
-    "name": "Quentin Johnston",
+    "player_id": "12718",
+    "name": "Konata Mumpfield",
     "position": "WR",
-    "team": "LAC",
+    "team": "LAR",
     "rank": 175,
     "tier": 15,
-    "custom_value": 1083
+    "custom_value": 1087
   },
   {
-    "player_id": "11637",
-    "name": "Keon Coleman",
-    "position": "WR",
-    "team": "BUF",
+    "player_id": "8136",
+    "name": "Rachaad White",
+    "position": "RB",
+    "team": "WAS",
     "rank": 176,
     "tier": 15,
-    "custom_value": 1082
+    "custom_value": 1069
   },
   {
-    "player_id": "8110",
-    "name": "Jake Ferguson",
-    "position": "TE",
-    "team": "DAL",
+    "player_id": "1166",
+    "name": "Kirk Cousins",
+    "position": "QB",
+    "team": "MIN",
     "rank": 177,
     "tier": 15,
-    "custom_value": 1078
+    "custom_value": 1065
   },
   {
-    "player_id": "12536",
-    "name": "Jaylin Noel",
+    "player_id": "5927",
+    "name": "Terry McLaurin",
     "position": "WR",
-    "team": "HOU",
+    "team": "WAS",
     "rank": 178,
-    "tier": 15,
-    "custom_value": 1067
-  },
-  {
-    "player_id": "12509",
-    "name": "Tre' Harris",
-    "position": "WR",
-    "team": "LAC",
-    "rank": 179,
     "tier": 15,
     "custom_value": 1059
   },
@@ -1615,117 +1606,126 @@
     "name": "Justice Hill",
     "position": "RB",
     "team": "BAL",
+    "rank": 179,
+    "tier": 15,
+    "custom_value": 1057
+  },
+  {
+    "player_id": "11637",
+    "name": "Keon Coleman",
+    "position": "WR",
+    "team": "BUF",
     "rank": 180,
     "tier": 15,
-    "custom_value": 1050
+    "custom_value": 1057
   },
   {
-    "player_id": "11559",
-    "name": "Michael Penix Jr.",
-    "position": "QB",
-    "team": "ATL",
+    "player_id": "11603",
+    "name": "AJ Barner",
+    "position": "TE",
+    "team": "SEA",
     "rank": 181,
     "tier": 16,
-    "custom_value": 1048
-  },
-  {
-    "player_id": "1166",
-    "name": "Kirk Cousins",
-    "position": "QB",
-    "team": "MIN",
-    "rank": 182,
-    "tier": 16,
-    "custom_value": 1046
-  },
-  {
-    "player_id": "13413",
-    "name": "Cyrus Allen",
-    "position": "WR",
-    "team": "KC",
-    "rank": 183,
-    "tier": 16,
-    "custom_value": 1032
-  },
-  {
-    "player_id": "4035",
-    "name": "Alvin Kamara",
-    "position": "RB",
-    "team": "NO",
-    "rank": 184,
-    "tier": 16,
-    "custom_value": 1023
-  },
-  {
-    "player_id": "13275",
-    "name": "Ty Simpson",
-    "position": "QB",
-    "team": "LAR",
-    "rank": 185,
-    "tier": 16,
-    "custom_value": 1022
+    "custom_value": 1052
   },
   {
     "player_id": "12483",
     "name": "Jack Bech",
     "position": "WR",
     "team": "LV",
-    "rank": 186,
+    "rank": 182,
     "tier": 16,
-    "custom_value": 1018
+    "custom_value": 1047
   },
   {
-    "player_id": "12540",
-    "name": "Chimere Dike",
+    "player_id": "12509",
+    "name": "Tre' Harris",
     "position": "WR",
-    "team": "TEN",
-    "rank": 187,
+    "team": "LAC",
+    "rank": 183,
     "tier": 16,
-    "custom_value": 1011
-  },
-  {
-    "player_id": "12718",
-    "name": "Konata Mumpfield",
-    "position": "WR",
-    "team": "LAR",
-    "rank": 188,
-    "tier": 16,
-    "custom_value": 1010
+    "custom_value": 1047
   },
   {
     "player_id": "4017",
     "name": "Deshaun Watson",
     "position": "QB",
     "team": "CLE",
-    "rank": 189,
+    "rank": 184,
+    "tier": 16,
+    "custom_value": 1040
+  },
+  {
+    "player_id": "12536",
+    "name": "Jaylin Noel",
+    "position": "WR",
+    "team": "HOU",
+    "rank": 185,
+    "tier": 16,
+    "custom_value": 1034
+  },
+  {
+    "player_id": "12540",
+    "name": "Chimere Dike",
+    "position": "WR",
+    "team": "TEN",
+    "rank": 186,
+    "tier": 16,
+    "custom_value": 1031
+  },
+  {
+    "player_id": "13275",
+    "name": "Ty Simpson",
+    "position": "QB",
+    "team": "LAR",
+    "rank": 187,
+    "tier": 16,
+    "custom_value": 1012
+  },
+  {
+    "player_id": "13394",
+    "name": "Josh Cameron",
+    "position": "WR",
+    "team": "JAX",
+    "rank": 188,
     "tier": 16,
     "custom_value": 1004
   },
   {
-    "player_id": "2505",
-    "name": "Darren Waller",
-    "position": "TE",
-    "team": "CAR",
+    "player_id": "13413",
+    "name": "Cyrus Allen",
+    "position": "WR",
+    "team": "KC",
+    "rank": 189,
+    "tier": 16,
+    "custom_value": 993
+  },
+  {
+    "player_id": "9501",
+    "name": "DeMario Douglas",
+    "position": "WR",
+    "team": "NE",
     "rank": 190,
     "tier": 16,
-    "custom_value": 977
+    "custom_value": 970
   },
   {
-    "player_id": "12504",
-    "name": "Kaleb Johnson",
-    "position": "RB",
-    "team": "GB",
+    "player_id": "11834",
+    "name": "Devaughn Vele",
+    "position": "WR",
+    "team": "NO",
     "rank": 191,
     "tier": 16,
-    "custom_value": 977
+    "custom_value": 968
   },
   {
-    "player_id": "12499",
-    "name": "Elic Ayomanor",
-    "position": "WR",
-    "team": "TEN",
+    "player_id": "4035",
+    "name": "Alvin Kamara",
+    "position": "RB",
+    "team": "NO",
     "rank": 192,
     "tier": 16,
-    "custom_value": 975
+    "custom_value": 964
   },
   {
     "player_id": "1479",
@@ -1734,104 +1734,86 @@
     "team": "SF",
     "rank": 193,
     "tier": 17,
-    "custom_value": 958
+    "custom_value": 950
   },
   {
-    "player_id": "5045",
-    "name": "Courtland Sutton",
-    "position": "WR",
-    "team": "DEN",
+    "player_id": "12504",
+    "name": "Kaleb Johnson",
+    "position": "RB",
+    "team": "GB",
     "rank": 194,
     "tier": 17,
-    "custom_value": 955
+    "custom_value": 941
+  },
+  {
+    "player_id": "2505",
+    "name": "Darren Waller",
+    "position": "TE",
+    "team": "CAR",
+    "rank": 195,
+    "tier": 17,
+    "custom_value": 940
   },
   {
     "player_id": "13288",
     "name": "Nicholas Singleton",
     "position": "RB",
     "team": "TEN",
-    "rank": 195,
-    "tier": 17,
-    "custom_value": 952
-  },
-  {
-    "player_id": "13394",
-    "name": "Josh Cameron",
-    "position": "WR",
-    "team": "JAX",
     "rank": 196,
     "tier": 17,
-    "custom_value": 947
-  },
-  {
-    "player_id": "11834",
-    "name": "Devaughn Vele",
-    "position": "WR",
-    "team": "NO",
-    "rank": 197,
-    "tier": 17,
-    "custom_value": 945
-  },
-  {
-    "player_id": "12502",
-    "name": "Gunnar Helm",
-    "position": "TE",
-    "team": "TEN",
-    "rank": 198,
-    "tier": 17,
-    "custom_value": 941
-  },
-  {
-    "player_id": "9501",
-    "name": "DeMario Douglas",
-    "position": "WR",
-    "team": "NE",
-    "rank": 199,
-    "tier": 17,
-    "custom_value": 940
-  },
-  {
-    "player_id": "11630",
-    "name": "Roman Wilson",
-    "position": "WR",
-    "team": "PIT",
-    "rank": 200,
-    "tier": 17,
-    "custom_value": 934
-  },
-  {
-    "player_id": "6806",
-    "name": "J.K. Dobbins",
-    "position": "RB",
-    "team": "DEN",
-    "rank": 201,
-    "tier": 17,
-    "custom_value": 931
+    "custom_value": 936
   },
   {
     "player_id": "4147",
     "name": "Samaje Perine",
     "position": "RB",
     "team": "CIN",
-    "rank": 202,
+    "rank": 197,
     "tier": 17,
-    "custom_value": 912
+    "custom_value": 929
   },
   {
-    "player_id": "4037",
-    "name": "Chris Godwin Jr.",
-    "position": "WR",
-    "team": "TB",
-    "rank": 203,
+    "player_id": "3214",
+    "name": "Hunter Henry",
+    "position": "TE",
+    "team": "NE",
+    "rank": 198,
     "tier": 17,
-    "custom_value": 896
+    "custom_value": 926
+  },
+  {
+    "player_id": "11630",
+    "name": "Roman Wilson",
+    "position": "WR",
+    "team": "PIT",
+    "rank": 199,
+    "tier": 17,
+    "custom_value": 889
   },
   {
     "player_id": "7002",
     "name": "Juwan Johnson",
     "position": "TE",
     "team": "NO",
-    "rank": 204,
+    "rank": 200,
+    "tier": 17,
+    "custom_value": 887
+  },
+  {
+    "player_id": "11557",
+    "name": "Joe Milton",
+    "position": "QB",
+    "team": "PHI",
+    "rank": 201,
+    "tier": 17,
+    "custom_value": 884
+  },
+  {
+    "player_id": "10218",
+    "name": "Xavier Hutchinson",
+    "position": "WR",
+    "team": "HOU",
+    "rank": 202,
     "tier": 17,
     "custom_value": 882
   },
@@ -1840,126 +1822,144 @@
     "name": "Mason Taylor",
     "position": "TE",
     "team": "NYJ",
+    "rank": 203,
+    "tier": 17,
+    "custom_value": 877
+  },
+  {
+    "player_id": "12502",
+    "name": "Gunnar Helm",
+    "position": "TE",
+    "team": "TEN",
+    "rank": 204,
+    "tier": 17,
+    "custom_value": 871
+  },
+  {
+    "player_id": "12499",
+    "name": "Elic Ayomanor",
+    "position": "WR",
+    "team": "TEN",
     "rank": 205,
     "tier": 18,
-    "custom_value": 881
+    "custom_value": 869
+  },
+  {
+    "player_id": "5045",
+    "name": "Courtland Sutton",
+    "position": "WR",
+    "team": "DEN",
+    "rank": 206,
+    "tier": 18,
+    "custom_value": 855
   },
   {
     "player_id": "1373",
     "name": "Geno Smith",
     "position": "QB",
     "team": "NYJ",
-    "rank": 206,
-    "tier": 18,
-    "custom_value": 877
-  },
-  {
-    "player_id": "11557",
-    "name": "Joe Milton",
-    "position": "QB",
-    "team": "PHI",
     "rank": 207,
     "tier": 18,
-    "custom_value": 865
-  },
-  {
-    "player_id": "9229",
-    "name": "Anthony Richardson Sr.",
-    "position": "QB",
-    "team": "IND",
-    "rank": 208,
-    "tier": 18,
-    "custom_value": 844
-  },
-  {
-    "player_id": "12491",
-    "name": "Corey Kiner",
-    "position": "RB",
-    "team": "NE",
-    "rank": 209,
-    "tier": 18,
-    "custom_value": 830
-  },
-  {
-    "player_id": "8161",
-    "name": "Malik Willis",
-    "position": "QB",
-    "team": "MIA",
-    "rank": 210,
-    "tier": 18,
-    "custom_value": 828
-  },
-  {
-    "player_id": "10218",
-    "name": "Xavier Hutchinson",
-    "position": "WR",
-    "team": "HOU",
-    "rank": 211,
-    "tier": 18,
-    "custom_value": 825
-  },
-  {
-    "player_id": "3214",
-    "name": "Hunter Henry",
-    "position": "TE",
-    "team": "NE",
-    "rank": 212,
-    "tier": 18,
-    "custom_value": 817
-  },
-  {
-    "player_id": "9508",
-    "name": "Tyjae Spears",
-    "position": "RB",
-    "team": "TEN",
-    "rank": 213,
-    "tier": 18,
-    "custom_value": 793
+    "custom_value": 851
   },
   {
     "player_id": "5001",
     "name": "Dalton Schultz",
     "position": "TE",
     "team": "HOU",
-    "rank": 214,
+    "rank": 208,
     "tier": 18,
-    "custom_value": 777
+    "custom_value": 827
   },
   {
-    "player_id": "9511",
-    "name": "Keaton Mitchell",
-    "position": "RB",
-    "team": "LAC",
-    "rank": 215,
-    "tier": 18,
-    "custom_value": 754
-  },
-  {
-    "player_id": "3257",
-    "name": "Jacoby Brissett",
+    "player_id": "9229",
+    "name": "Anthony Richardson Sr.",
     "position": "QB",
-    "team": "BAL",
-    "rank": 216,
+    "team": "IND",
+    "rank": 209,
     "tier": 18,
-    "custom_value": 753
+    "custom_value": 818
+  },
+  {
+    "player_id": "12491",
+    "name": "Corey Kiner",
+    "position": "RB",
+    "team": "NE",
+    "rank": 210,
+    "tier": 18,
+    "custom_value": 814
+  },
+  {
+    "player_id": "8161",
+    "name": "Malik Willis",
+    "position": "QB",
+    "team": "MIA",
+    "rank": 211,
+    "tier": 18,
+    "custom_value": 813
   },
   {
     "player_id": "7527",
     "name": "Mac Jones",
     "position": "QB",
     "team": "SF",
-    "rank": 217,
-    "tier": 19,
-    "custom_value": 749
+    "rank": 212,
+    "tier": 18,
+    "custom_value": 799
   },
   {
-    "player_id": "12530",
-    "name": "Travis Hunter",
+    "player_id": "3257",
+    "name": "Jacoby Brissett",
+    "position": "QB",
+    "team": "BAL",
+    "rank": 213,
+    "tier": 18,
+    "custom_value": 766
+  },
+  {
+    "player_id": "6806",
+    "name": "J.K. Dobbins",
+    "position": "RB",
+    "team": "DEN",
+    "rank": 214,
+    "tier": 18,
+    "custom_value": 763
+  },
+  {
+    "player_id": "4037",
+    "name": "Chris Godwin Jr.",
     "position": "WR",
-    "team": "JAX",
+    "team": "TB",
+    "rank": 215,
+    "tier": 18,
+    "custom_value": 757
+  },
+  {
+    "player_id": "9486",
+    "name": "Dontayvion Wicks",
+    "position": "WR",
+    "team": "PHI",
+    "rank": 216,
+    "tier": 18,
+    "custom_value": 731
+  },
+  {
+    "player_id": "9508",
+    "name": "Tyjae Spears",
+    "position": "RB",
+    "team": "TEN",
+    "rank": 217,
+    "tier": 19,
+    "custom_value": 730
+  },
+  {
+    "player_id": "13272",
+    "name": "Carson Beck",
+    "position": "QB",
+    "team": "ARI",
     "rank": 218,
     "tier": 19,
-    "custom_value": 736
+    "custom_value": 705
   },
   {
     "player_id": "13302",
@@ -1968,25 +1968,25 @@
     "team": "BAL",
     "rank": 219,
     "tier": 19,
-    "custom_value": 724
+    "custom_value": 692
   },
   {
-    "player_id": "13272",
-    "name": "Carson Beck",
-    "position": "QB",
-    "team": "ARI",
+    "player_id": "8154",
+    "name": "Brian Robinson Jr.",
+    "position": "RB",
+    "team": "ATL",
     "rank": 220,
     "tier": 19,
-    "custom_value": 720
+    "custom_value": 678
   },
   {
-    "player_id": "13289",
-    "name": "Drew Allar",
-    "position": "QB",
-    "team": "PIT",
+    "player_id": "12530",
+    "name": "Travis Hunter",
+    "position": "WR",
+    "team": "JAX",
     "rank": 221,
     "tier": 19,
-    "custom_value": 684
+    "custom_value": 678
   },
   {
     "player_id": "5870",
@@ -1995,88 +1995,88 @@
     "team": "IND",
     "rank": 222,
     "tier": 19,
-    "custom_value": 683
-  },
-  {
-    "player_id": "9486",
-    "name": "Dontayvion Wicks",
-    "position": "WR",
-    "team": "PHI",
-    "rank": 223,
-    "tier": 19,
-    "custom_value": 675
-  },
-  {
-    "player_id": "9225",
-    "name": "Tank Bigsby",
-    "position": "RB",
-    "team": "PHI",
-    "rank": 224,
-    "tier": 19,
-    "custom_value": 669
+    "custom_value": 678
   },
   {
     "player_id": "9504",
     "name": "Kayshon Boutte",
     "position": "WR",
     "team": "HOU",
+    "rank": 223,
+    "tier": 19,
+    "custom_value": 675
+  },
+  {
+    "player_id": "9511",
+    "name": "Keaton Mitchell",
+    "position": "RB",
+    "team": "LAC",
+    "rank": 224,
+    "tier": 19,
+    "custom_value": 668
+  },
+  {
+    "player_id": "9225",
+    "name": "Tank Bigsby",
+    "position": "RB",
+    "team": "PHI",
     "rank": 225,
     "tier": 19,
-    "custom_value": 649
-  },
-  {
-    "player_id": "13353",
-    "name": "Chris Brazzell II",
-    "position": "WR",
-    "team": "CAR",
-    "rank": 226,
-    "tier": 19,
-    "custom_value": 648
-  },
-  {
-    "player_id": "12524",
-    "name": "Shedeur Sanders",
-    "position": "QB",
-    "team": "CLE",
-    "rank": 227,
-    "tier": 19,
-    "custom_value": 631
+    "custom_value": 661
   },
   {
     "player_id": "12535",
     "name": "Isaac TeSlaa",
     "position": "WR",
     "team": "DET",
-    "rank": 228,
+    "rank": 226,
     "tier": 19,
-    "custom_value": 629
-  },
-  {
-    "player_id": "13411",
-    "name": "Zavion Thomas",
-    "position": "WR",
-    "team": "CHI",
-    "rank": 229,
-    "tier": 20,
-    "custom_value": 612
+    "custom_value": 637
   },
   {
     "player_id": "5849",
     "name": "Kyler Murray",
     "position": "QB",
     "team": "MIN",
-    "rank": 230,
-    "tier": 20,
-    "custom_value": 611
+    "rank": 227,
+    "tier": 19,
+    "custom_value": 626
   },
   {
-    "player_id": "11647",
-    "name": "Kimani Vidal",
-    "position": "RB",
-    "team": "LAC",
+    "player_id": "13322",
+    "name": "Sam Roush",
+    "position": "TE",
+    "team": "CHI",
+    "rank": 228,
+    "tier": 19,
+    "custom_value": 619
+  },
+  {
+    "player_id": "13353",
+    "name": "Chris Brazzell II",
+    "position": "WR",
+    "team": "CAR",
+    "rank": 229,
+    "tier": 20,
+    "custom_value": 604
+  },
+  {
+    "player_id": "13289",
+    "name": "Drew Allar",
+    "position": "QB",
+    "team": "PIT",
+    "rank": 230,
+    "tier": 20,
+    "custom_value": 603
+  },
+  {
+    "player_id": "11618",
+    "name": "Jalen McMillan",
+    "position": "WR",
+    "team": "TB",
     "rank": 231,
     "tier": 20,
-    "custom_value": 600
+    "custom_value": 597
   },
   {
     "player_id": "7571",
@@ -2085,592 +2085,592 @@
     "team": "BAL",
     "rank": 232,
     "tier": 20,
-    "custom_value": 589
+    "custom_value": 595
   },
   {
-    "player_id": "8154",
-    "name": "Brian Robinson Jr.",
-    "position": "RB",
-    "team": "ATL",
+    "player_id": "12524",
+    "name": "Shedeur Sanders",
+    "position": "QB",
+    "team": "CLE",
     "rank": 233,
     "tier": 20,
-    "custom_value": 578
+    "custom_value": 595
   },
   {
-    "player_id": "13322",
-    "name": "Sam Roush",
-    "position": "TE",
-    "team": "CHI",
+    "player_id": "11647",
+    "name": "Kimani Vidal",
+    "position": "RB",
+    "team": "LAC",
     "rank": 234,
     "tier": 20,
-    "custom_value": 575
+    "custom_value": 594
+  },
+  {
+    "player_id": "13411",
+    "name": "Zavion Thomas",
+    "position": "WR",
+    "team": "CHI",
+    "rank": 235,
+    "tier": 20,
+    "custom_value": 586
   },
   {
     "player_id": "96",
     "name": "Aaron Rodgers",
     "position": "QB",
     "team": "PIT",
-    "rank": 235,
-    "tier": 20,
-    "custom_value": 574
-  },
-  {
-    "player_id": "8676",
-    "name": "Rashid Shaheed",
-    "position": "WR",
-    "team": "SEA",
     "rank": 236,
     "tier": 20,
-    "custom_value": 573
-  },
-  {
-    "player_id": "11618",
-    "name": "Jalen McMillan",
-    "position": "WR",
-    "team": "TB",
-    "rank": 237,
-    "tier": 20,
-    "custom_value": 573
+    "custom_value": 565
   },
   {
     "player_id": "4972",
     "name": "Mason Rudolph",
     "position": "QB",
     "team": "PIT",
-    "rank": 238,
+    "rank": 237,
     "tier": 20,
-    "custom_value": 564
-  },
-  {
-    "player_id": "8172",
-    "name": "Greg Dulcich",
-    "position": "TE",
-    "team": "MIA",
-    "rank": 239,
-    "tier": 20,
-    "custom_value": 553
-  },
-  {
-    "player_id": "11581",
-    "name": "MarShawn Lloyd",
-    "position": "RB",
-    "team": "GB",
-    "rank": 240,
-    "tier": 20,
-    "custom_value": 542
-  },
-  {
-    "player_id": "13320",
-    "name": "Zachariah Branch",
-    "position": "WR",
-    "team": "ATL",
-    "rank": 241,
-    "tier": 21,
-    "custom_value": 536
-  },
-  {
-    "player_id": "9479",
-    "name": "Darnell Washington",
-    "position": "TE",
-    "team": "PIT",
-    "rank": 242,
-    "tier": 21,
-    "custom_value": 525
-  },
-  {
-    "player_id": "4039",
-    "name": "Cooper Kupp",
-    "position": "WR",
-    "team": "SEA",
-    "rank": 243,
-    "tier": 21,
-    "custom_value": 518
-  },
-  {
-    "player_id": "4066",
-    "name": "Evan Engram",
-    "position": "TE",
-    "team": "DEN",
-    "rank": 244,
-    "tier": 21,
-    "custom_value": 517
-  },
-  {
-    "player_id": "12494",
-    "name": "Kyle McCord",
-    "position": "QB",
-    "team": "MIA",
-    "rank": 245,
-    "tier": 21,
-    "custom_value": 508
-  },
-  {
-    "player_id": "11292",
-    "name": "Tommy DeVito",
-    "position": "QB",
-    "team": "NE",
-    "rank": 246,
-    "tier": 21,
-    "custom_value": 484
-  },
-  {
-    "player_id": "12497",
-    "name": "Tory Horton",
-    "position": "WR",
-    "team": "SEA",
-    "rank": 247,
-    "tier": 21,
-    "custom_value": 478
-  },
-  {
-    "player_id": "13278",
-    "name": "Max Klare",
-    "position": "TE",
-    "team": "LAR",
-    "rank": 248,
-    "tier": 21,
-    "custom_value": 464
-  },
-  {
-    "player_id": "8122",
-    "name": "Zonovan Knight",
-    "position": "RB",
-    "team": "ARI",
-    "rank": 249,
-    "tier": 21,
-    "custom_value": 455
-  },
-  {
-    "player_id": "11577",
-    "name": "Will Shipley",
-    "position": "RB",
-    "team": "PHI",
-    "rank": 250,
-    "tier": 21,
-    "custom_value": 452
-  },
-  {
-    "player_id": "5854",
-    "name": "Drew Lock",
-    "position": "QB",
-    "team": "SEA",
-    "rank": 251,
-    "tier": 21,
-    "custom_value": 451
-  },
-  {
-    "player_id": "3321",
-    "name": "Tyreek Hill",
-    "position": "WR",
-    "team": "FA",
-    "rank": 252,
-    "tier": 21,
-    "custom_value": 428
-  },
-  {
-    "player_id": "6783",
-    "name": "Jerry Jeudy",
-    "position": "WR",
-    "team": "CLE",
-    "rank": 253,
-    "tier": 22,
-    "custom_value": 420
-  },
-  {
-    "player_id": "13319",
-    "name": "Oscar Delp",
-    "position": "TE",
-    "team": "NO",
-    "rank": 254,
-    "tier": 22,
-    "custom_value": 414
-  },
-  {
-    "player_id": "8111",
-    "name": "Cade Otton",
-    "position": "TE",
-    "team": "TB",
-    "rank": 255,
-    "tier": 22,
-    "custom_value": 410
-  },
-  {
-    "player_id": "8135",
-    "name": "Treylon Burks",
-    "position": "WR",
-    "team": "WAS",
-    "rank": 256,
-    "tier": 22,
-    "custom_value": 404
-  },
-  {
-    "player_id": "3271",
-    "name": "Tyler Higbee",
-    "position": "TE",
-    "team": "LAR",
-    "rank": 257,
-    "tier": 22,
-    "custom_value": 398
-  },
-  {
-    "player_id": "11655",
-    "name": "Tyrone Tracy Jr.",
-    "position": "RB",
-    "team": "NYG",
-    "rank": 258,
-    "tier": 22,
-    "custom_value": 394
+    "custom_value": 555
   },
   {
     "player_id": "11729",
     "name": "Sione Vaki",
     "position": "RB",
     "team": "DET",
-    "rank": 259,
-    "tier": 22,
-    "custom_value": 380
+    "rank": 238,
+    "tier": 20,
+    "custom_value": 522
   },
   {
-    "player_id": "11643",
-    "name": "Jaylen Wright",
+    "player_id": "13320",
+    "name": "Zachariah Branch",
+    "position": "WR",
+    "team": "ATL",
+    "rank": 239,
+    "tier": 20,
+    "custom_value": 516
+  },
+  {
+    "player_id": "4066",
+    "name": "Evan Engram",
+    "position": "TE",
+    "team": "DEN",
+    "rank": 240,
+    "tier": 20,
+    "custom_value": 514
+  },
+  {
+    "player_id": "8676",
+    "name": "Rashid Shaheed",
+    "position": "WR",
+    "team": "SEA",
+    "rank": 241,
+    "tier": 21,
+    "custom_value": 511
+  },
+  {
+    "player_id": "11581",
+    "name": "MarShawn Lloyd",
     "position": "RB",
-    "team": "MIA",
-    "rank": 260,
-    "tier": 22,
-    "custom_value": 374
+    "team": "GB",
+    "rank": 242,
+    "tier": 21,
+    "custom_value": 508
   },
   {
-    "player_id": "13425",
-    "name": "Jalon Daniels",
+    "player_id": "8172",
+    "name": "Greg Dulcich",
+    "position": "TE",
+    "team": "MIA",
+    "rank": 243,
+    "tier": 21,
+    "custom_value": 502
+  },
+  {
+    "player_id": "12494",
+    "name": "Kyle McCord",
     "position": "QB",
+    "team": "MIA",
+    "rank": 244,
+    "tier": 21,
+    "custom_value": 498
+  },
+  {
+    "player_id": "11655",
+    "name": "Tyrone Tracy Jr.",
+    "position": "RB",
+    "team": "NYG",
+    "rank": 245,
+    "tier": 21,
+    "custom_value": 496
+  },
+  {
+    "player_id": "8122",
+    "name": "Zonovan Knight",
+    "position": "RB",
+    "team": "ARI",
+    "rank": 246,
+    "tier": 21,
+    "custom_value": 486
+  },
+  {
+    "player_id": "3271",
+    "name": "Tyler Higbee",
+    "position": "TE",
+    "team": "LAR",
+    "rank": 247,
+    "tier": 21,
+    "custom_value": 485
+  },
+  {
+    "player_id": "13319",
+    "name": "Oscar Delp",
+    "position": "TE",
+    "team": "NO",
+    "rank": 248,
+    "tier": 21,
+    "custom_value": 479
+  },
+  {
+    "player_id": "11292",
+    "name": "Tommy DeVito",
+    "position": "QB",
+    "team": "NE",
+    "rank": 249,
+    "tier": 21,
+    "custom_value": 476
+  },
+  {
+    "player_id": "12497",
+    "name": "Tory Horton",
+    "position": "WR",
+    "team": "SEA",
+    "rank": 250,
+    "tier": 21,
+    "custom_value": 467
+  },
+  {
+    "player_id": "8111",
+    "name": "Cade Otton",
+    "position": "TE",
     "team": "TB",
-    "rank": 261,
+    "rank": 251,
+    "tier": 21,
+    "custom_value": 448
+  },
+  {
+    "player_id": "8135",
+    "name": "Treylon Burks",
+    "position": "WR",
+    "team": "WAS",
+    "rank": 252,
+    "tier": 21,
+    "custom_value": 441
+  },
+  {
+    "player_id": "9479",
+    "name": "Darnell Washington",
+    "position": "TE",
+    "team": "PIT",
+    "rank": 253,
     "tier": 22,
-    "custom_value": 361
+    "custom_value": 440
   },
   {
     "player_id": "12773",
     "name": "DJ Uiagalelei",
     "position": "QB",
     "team": "LAC",
-    "rank": 262,
+    "rank": 254,
     "tier": 22,
-    "custom_value": 342
+    "custom_value": 411
   },
   {
-    "player_id": "13338",
-    "name": "Kevin Coleman Jr.",
-    "position": "WR",
-    "team": "MIA",
-    "rank": 263,
-    "tier": 22,
-    "custom_value": 335
-  },
-  {
-    "player_id": "260",
-    "name": "Josh Johnson",
+    "player_id": "13425",
+    "name": "Jalon Daniels",
     "position": "QB",
-    "team": "ARI",
-    "rank": 264,
+    "team": "TB",
+    "rank": 255,
     "tier": 22,
-    "custom_value": 334
+    "custom_value": 411
   },
   {
-    "player_id": "11579",
-    "name": "Audric Estime",
-    "position": "RB",
-    "team": "NO",
-    "rank": 265,
-    "tier": 23,
-    "custom_value": 332
-  },
-  {
-    "player_id": "13670",
-    "name": "Harrison Wallace III",
+    "player_id": "3321",
+    "name": "Tyreek Hill",
     "position": "WR",
-    "team": "ARI",
-    "rank": 266,
-    "tier": 23,
-    "custom_value": 331
+    "team": "FA",
+    "rank": 256,
+    "tier": 22,
+    "custom_value": 399
+  },
+  {
+    "player_id": "5854",
+    "name": "Drew Lock",
+    "position": "QB",
+    "team": "SEA",
+    "rank": 257,
+    "tier": 22,
+    "custom_value": 393
+  },
+  {
+    "player_id": "13278",
+    "name": "Max Klare",
+    "position": "TE",
+    "team": "LAR",
+    "rank": 258,
+    "tier": 22,
+    "custom_value": 391
   },
   {
     "player_id": "12485",
     "name": "Tez Johnson",
     "position": "WR",
     "team": "TB",
-    "rank": 267,
-    "tier": 23,
-    "custom_value": 329
+    "rank": 259,
+    "tier": 22,
+    "custom_value": 390
   },
   {
-    "player_id": "12547",
-    "name": "Kyle Williams",
+    "player_id": "260",
+    "name": "Josh Johnson",
+    "position": "QB",
+    "team": "ARI",
+    "rank": 260,
+    "tier": 22,
+    "custom_value": 386
+  },
+  {
+    "player_id": "4039",
+    "name": "Cooper Kupp",
     "position": "WR",
-    "team": "NE",
-    "rank": 268,
-    "tier": 23,
-    "custom_value": 324
-  },
-  {
-    "player_id": "13347",
-    "name": "Demond Claiborne",
-    "position": "RB",
-    "team": "MIN",
-    "rank": 269,
-    "tier": 23,
-    "custom_value": 321
+    "team": "SEA",
+    "rank": 261,
+    "tier": 22,
+    "custom_value": 376
   },
   {
     "player_id": "12634",
     "name": "Jordan Watkins",
     "position": "WR",
     "team": "SF",
-    "rank": 270,
-    "tier": 23,
-    "custom_value": 315
+    "rank": 262,
+    "tier": 22,
+    "custom_value": 373
   },
   {
     "player_id": "4663",
     "name": "Austin Ekeler",
     "position": "RB",
     "team": "WAS",
-    "rank": 271,
-    "tier": 23,
-    "custom_value": 315
+    "rank": 263,
+    "tier": 22,
+    "custom_value": 370
   },
   {
-    "player_id": "12482",
-    "name": "Savion Williams",
-    "position": "WR",
-    "team": "GB",
-    "rank": 272,
-    "tier": 23,
-    "custom_value": 308
-  },
-  {
-    "player_id": "13405",
-    "name": "Kaytron Allen",
+    "player_id": "11577",
+    "name": "Will Shipley",
     "position": "RB",
-    "team": "MIA",
-    "rank": 273,
-    "tier": 23,
-    "custom_value": 297
-  },
-  {
-    "player_id": "4177",
-    "name": "Mack Hollins",
-    "position": "WR",
-    "team": "NE",
-    "rank": 274,
-    "tier": 23,
-    "custom_value": 292
-  },
-  {
-    "player_id": "13264",
-    "name": "Dohnte Meyers",
-    "position": "WR",
-    "team": "CIN",
-    "rank": 275,
-    "tier": 23,
-    "custom_value": 290
-  },
-  {
-    "player_id": "13303",
-    "name": "Cade Klubnik",
-    "position": "QB",
-    "team": "NYJ",
-    "rank": 276,
-    "tier": 23,
-    "custom_value": 267
-  },
-  {
-    "player_id": "13402",
-    "name": "Skyler Bell",
-    "position": "WR",
-    "team": "BUF",
-    "rank": 277,
-    "tier": 24,
-    "custom_value": 260
-  },
-  {
-    "player_id": "13270",
-    "name": "CJ Daniels",
-    "position": "WR",
-    "team": "LAR",
-    "rank": 278,
-    "tier": 24,
-    "custom_value": 255
-  },
-  {
-    "player_id": "12521",
-    "name": "Elijah Arroyo",
-    "position": "TE",
-    "team": "SEA",
-    "rank": 279,
-    "tier": 24,
-    "custom_value": 250
-  },
-  {
-    "player_id": "13268",
-    "name": "Elijah Sarratt",
-    "position": "WR",
-    "team": "BAL",
-    "rank": 280,
-    "tier": 24,
-    "custom_value": 248
-  },
-  {
-    "player_id": "7049",
-    "name": "Jauan Jennings",
-    "position": "WR",
-    "team": "MIN",
-    "rank": 281,
-    "tier": 24,
-    "custom_value": 241
-  },
-  {
-    "player_id": "11575",
-    "name": "Ray Davis",
-    "position": "RB",
-    "team": "BUF",
-    "rank": 282,
-    "tier": 24,
-    "custom_value": 240
-  },
-  {
-    "player_id": "12471",
-    "name": "DJ Giddens",
-    "position": "RB",
-    "team": "IND",
-    "rank": 283,
-    "tier": 24,
-    "custom_value": 237
-  },
-  {
-    "player_id": "13324",
-    "name": "Matt Hibner",
-    "position": "TE",
-    "team": "BAL",
-    "rank": 284,
-    "tier": 24,
-    "custom_value": 230
-  },
-  {
-    "player_id": "12542",
-    "name": "Efton Chism III",
-    "position": "WR",
-    "team": "NE",
-    "rank": 285,
-    "tier": 24,
-    "custom_value": 229
-  },
-  {
-    "player_id": "13075",
-    "name": "Myles Price",
-    "position": "WR",
-    "team": "MIN",
-    "rank": 286,
-    "tier": 24,
-    "custom_value": 225
-  },
-  {
-    "player_id": "8205",
-    "name": "Isiah Pacheco",
-    "position": "RB",
-    "team": "DET",
-    "rank": 287,
-    "tier": 24,
-    "custom_value": 222
-  },
-  {
-    "player_id": "13150",
-    "name": "Darius Cooper",
-    "position": "WR",
     "team": "PHI",
-    "rank": 288,
-    "tier": 24,
-    "custom_value": 217
+    "rank": 264,
+    "tier": 22,
+    "custom_value": 365
+  },
+  {
+    "player_id": "6783",
+    "name": "Jerry Jeudy",
+    "position": "WR",
+    "team": "CLE",
+    "rank": 265,
+    "tier": 23,
+    "custom_value": 361
   },
   {
     "player_id": "6865",
     "name": "Colby Parkinson",
     "position": "TE",
     "team": "LAR",
-    "rank": 289,
-    "tier": 25,
-    "custom_value": 216
+    "rank": 266,
+    "tier": 23,
+    "custom_value": 356
   },
   {
-    "player_id": "13420",
-    "name": "Bryce Lance",
+    "player_id": "13268",
+    "name": "Elijah Sarratt",
     "position": "WR",
-    "team": "NO",
-    "rank": 290,
-    "tier": 25,
-    "custom_value": 208
+    "team": "BAL",
+    "rank": 267,
+    "tier": 23,
+    "custom_value": 354
   },
   {
-    "player_id": "13299",
-    "name": "Nate Boerkircher",
+    "player_id": "13347",
+    "name": "Demond Claiborne",
+    "position": "RB",
+    "team": "MIN",
+    "rank": 268,
+    "tier": 23,
+    "custom_value": 320
+  },
+  {
+    "player_id": "11579",
+    "name": "Audric Estime",
+    "position": "RB",
+    "team": "NO",
+    "rank": 269,
+    "tier": 23,
+    "custom_value": 320
+  },
+  {
+    "player_id": "4177",
+    "name": "Mack Hollins",
+    "position": "WR",
+    "team": "NE",
+    "rank": 270,
+    "tier": 23,
+    "custom_value": 310
+  },
+  {
+    "player_id": "13670",
+    "name": "Harrison Wallace III",
+    "position": "WR",
+    "team": "ARI",
+    "rank": 271,
+    "tier": 23,
+    "custom_value": 308
+  },
+  {
+    "player_id": "13150",
+    "name": "Darius Cooper",
+    "position": "WR",
+    "team": "PHI",
+    "rank": 272,
+    "tier": 23,
+    "custom_value": 299
+  },
+  {
+    "player_id": "13338",
+    "name": "Kevin Coleman Jr.",
+    "position": "WR",
+    "team": "MIA",
+    "rank": 273,
+    "tier": 23,
+    "custom_value": 292
+  },
+  {
+    "player_id": "13303",
+    "name": "Cade Klubnik",
+    "position": "QB",
+    "team": "NYJ",
+    "rank": 274,
+    "tier": 23,
+    "custom_value": 291
+  },
+  {
+    "player_id": "11643",
+    "name": "Jaylen Wright",
+    "position": "RB",
+    "team": "MIA",
+    "rank": 275,
+    "tier": 23,
+    "custom_value": 288
+  },
+  {
+    "player_id": "12547",
+    "name": "Kyle Williams",
+    "position": "WR",
+    "team": "NE",
+    "rank": 276,
+    "tier": 23,
+    "custom_value": 288
+  },
+  {
+    "player_id": "12482",
+    "name": "Savion Williams",
+    "position": "WR",
+    "team": "GB",
+    "rank": 277,
+    "tier": 24,
+    "custom_value": 281
+  },
+  {
+    "player_id": "13264",
+    "name": "Dohnte Meyers",
+    "position": "WR",
+    "team": "CIN",
+    "rank": 278,
+    "tier": 24,
+    "custom_value": 279
+  },
+  {
+    "player_id": "13402",
+    "name": "Skyler Bell",
+    "position": "WR",
+    "team": "BUF",
+    "rank": 279,
+    "tier": 24,
+    "custom_value": 272
+  },
+  {
+    "player_id": "13307",
+    "name": "Marlin Klein",
     "position": "TE",
-    "team": "JAX",
-    "rank": 291,
-    "tier": 25,
-    "custom_value": 208
+    "team": "HOU",
+    "rank": 280,
+    "tier": 24,
+    "custom_value": 271
   },
   {
     "player_id": "9757",
     "name": "Kendre Miller",
     "position": "RB",
     "team": "DAL",
-    "rank": 292,
-    "tier": 25,
-    "custom_value": 207
+    "rank": 281,
+    "tier": 24,
+    "custom_value": 269
   },
   {
-    "player_id": "7591",
-    "name": "Justin Fields",
-    "position": "QB",
-    "team": "KC",
-    "rank": 293,
+    "player_id": "13075",
+    "name": "Myles Price",
+    "position": "WR",
+    "team": "MIN",
+    "rank": 282,
+    "tier": 24,
+    "custom_value": 259
+  },
+  {
+    "player_id": "13324",
+    "name": "Matt Hibner",
+    "position": "TE",
+    "team": "BAL",
+    "rank": 283,
+    "tier": 24,
+    "custom_value": 256
+  },
+  {
+    "player_id": "11593",
+    "name": "Brevyn Spann-Ford",
+    "position": "TE",
+    "team": "DAL",
+    "rank": 284,
+    "tier": 24,
+    "custom_value": 254
+  },
+  {
+    "player_id": "13270",
+    "name": "CJ Daniels",
+    "position": "WR",
+    "team": "LAR",
+    "rank": 285,
+    "tier": 24,
+    "custom_value": 246
+  },
+  {
+    "player_id": "8205",
+    "name": "Isiah Pacheco",
+    "position": "RB",
+    "team": "DET",
+    "rank": 286,
+    "tier": 24,
+    "custom_value": 244
+  },
+  {
+    "player_id": "13405",
+    "name": "Kaytron Allen",
+    "position": "RB",
+    "team": "MIA",
+    "rank": 287,
+    "tier": 24,
+    "custom_value": 239
+  },
+  {
+    "player_id": "12521",
+    "name": "Elijah Arroyo",
+    "position": "TE",
+    "team": "SEA",
+    "rank": 288,
+    "tier": 24,
+    "custom_value": 236
+  },
+  {
+    "player_id": "13420",
+    "name": "Bryce Lance",
+    "position": "WR",
+    "team": "NO",
+    "rank": 289,
     "tier": 25,
-    "custom_value": 207
+    "custom_value": 232
+  },
+  {
+    "player_id": "13333",
+    "name": "Deion Burks",
+    "position": "WR",
+    "team": "IND",
+    "rank": 290,
+    "tier": 25,
+    "custom_value": 232
+  },
+  {
+    "player_id": "11435",
+    "name": "Emanuel Wilson",
+    "position": "RB",
+    "team": "SEA",
+    "rank": 291,
+    "tier": 25,
+    "custom_value": 231
+  },
+  {
+    "player_id": "12542",
+    "name": "Efton Chism III",
+    "position": "WR",
+    "team": "NE",
+    "rank": 292,
+    "tier": 25,
+    "custom_value": 228
   },
   {
     "player_id": "4033",
     "name": "David Njoku",
     "position": "TE",
     "team": "LAC",
+    "rank": 293,
+    "tier": 25,
+    "custom_value": 225
+  },
+  {
+    "player_id": "6826",
+    "name": "Cole Kmet",
+    "position": "TE",
+    "team": "CHI",
     "rank": 294,
     "tier": 25,
-    "custom_value": 205
+    "custom_value": 221
   },
   {
-    "player_id": "12510",
-    "name": "Jalen Milroe",
-    "position": "QB",
-    "team": "SEA",
+    "player_id": "11589",
+    "name": "Trey Benson",
+    "position": "RB",
+    "team": "ARI",
     "rank": 295,
     "tier": 25,
-    "custom_value": 202
+    "custom_value": 218
   },
   {
-    "player_id": "11627",
-    "name": "Troy Franklin",
-    "position": "WR",
-    "team": "DEN",
+    "player_id": "12471",
+    "name": "DJ Giddens",
+    "position": "RB",
+    "team": "IND",
     "rank": 296,
     "tier": 25,
-    "custom_value": 202
+    "custom_value": 217
   },
   {
-    "player_id": "6130",
-    "name": "Devin Singletary",
-    "position": "RB",
-    "team": "NYG",
+    "player_id": "12496",
+    "name": "Tai Felton",
+    "position": "WR",
+    "team": "MIN",
     "rank": 297,
     "tier": 25,
-    "custom_value": 197
+    "custom_value": 214
   },
   {
     "player_id": "12472",
@@ -2679,259 +2679,259 @@
     "team": "CLE",
     "rank": 298,
     "tier": 25,
-    "custom_value": 196
+    "custom_value": 213
   },
   {
-    "player_id": "3634",
-    "name": "Kalif Raymond",
+    "player_id": "11627",
+    "name": "Troy Franklin",
     "position": "WR",
-    "team": "CHI",
+    "team": "DEN",
     "rank": 299,
     "tier": 25,
-    "custom_value": 195
+    "custom_value": 208
   },
   {
-    "player_id": "12496",
-    "name": "Tai Felton",
-    "position": "WR",
-    "team": "MIN",
+    "player_id": "13299",
+    "name": "Nate Boerkircher",
+    "position": "TE",
+    "team": "JAX",
     "rank": 300,
     "tier": 25,
-    "custom_value": 195
+    "custom_value": 207
   },
   {
-    "player_id": "8119",
-    "name": "Jahan Dotson",
-    "position": "WR",
-    "team": "ATL",
-    "rank": 301,
-    "tier": 26,
-    "custom_value": 193
-  },
-  {
-    "player_id": "13307",
-    "name": "Marlin Klein",
-    "position": "TE",
-    "team": "HOU",
-    "rank": 302,
-    "tier": 26,
-    "custom_value": 191
-  },
-  {
-    "player_id": "11593",
-    "name": "Brevyn Spann-Ford",
-    "position": "TE",
-    "team": "DAL",
-    "rank": 303,
-    "tier": 26,
-    "custom_value": 190
-  },
-  {
-    "player_id": "7694",
-    "name": "Tommy Tremble",
-    "position": "TE",
-    "team": "CAR",
-    "rank": 304,
-    "tier": 26,
-    "custom_value": 183
-  },
-  {
-    "player_id": "12531",
-    "name": "Trevor Etienne",
-    "position": "RB",
-    "team": "CAR",
-    "rank": 305,
-    "tier": 26,
-    "custom_value": 182
-  },
-  {
-    "player_id": "11589",
-    "name": "Trey Benson",
-    "position": "RB",
-    "team": "ARI",
-    "rank": 306,
-    "tier": 26,
-    "custom_value": 178
-  },
-  {
-    "player_id": "13770",
-    "name": "J. Michael Sturdivant",
-    "position": "WR",
-    "team": "GB",
-    "rank": 307,
-    "tier": 26,
-    "custom_value": 175
-  },
-  {
-    "player_id": "13333",
-    "name": "Deion Burks",
-    "position": "WR",
-    "team": "IND",
-    "rank": 308,
-    "tier": 26,
-    "custom_value": 172
-  },
-  {
-    "player_id": "6039",
-    "name": "Ty Johnson",
+    "player_id": "11575",
+    "name": "Ray Davis",
     "position": "RB",
     "team": "BUF",
-    "rank": 309,
+    "rank": 301,
     "tier": 26,
-    "custom_value": 166
+    "custom_value": 205
   },
   {
-    "player_id": "12467",
-    "name": "Jordan James",
-    "position": "RB",
-    "team": "SF",
-    "rank": 310,
-    "tier": 26,
-    "custom_value": 166
-  },
-  {
-    "player_id": "8188",
-    "name": "Tyquan Thornton",
-    "position": "WR",
-    "team": "KC",
-    "rank": 311,
-    "tier": 26,
-    "custom_value": 163
-  },
-  {
-    "player_id": "6768",
-    "name": "Tua Tagovailoa",
+    "player_id": "7591",
+    "name": "Justin Fields",
     "position": "QB",
-    "team": "ATL",
-    "rank": 312,
+    "team": "KC",
+    "rank": 302,
     "tier": 26,
-    "custom_value": 163
-  },
-  {
-    "player_id": "13297",
-    "name": "Reggie Virgil",
-    "position": "WR",
-    "team": "ARI",
-    "rank": 313,
-    "tier": 27,
-    "custom_value": 162
+    "custom_value": 202
   },
   {
     "player_id": "13273",
     "name": "Josh Cuevas",
     "position": "TE",
     "team": "BAL",
-    "rank": 314,
-    "tier": 27,
-    "custom_value": 160
+    "rank": 303,
+    "tier": 26,
+    "custom_value": 198
   },
   {
-    "player_id": "12511",
-    "name": "Will Howard",
+    "player_id": "7049",
+    "name": "Jauan Jennings",
+    "position": "WR",
+    "team": "MIN",
+    "rank": 304,
+    "tier": 26,
+    "custom_value": 197
+  },
+  {
+    "player_id": "7562",
+    "name": "Tutu Atwell",
+    "position": "WR",
+    "team": "LAR",
+    "rank": 305,
+    "tier": 26,
+    "custom_value": 196
+  },
+  {
+    "player_id": "12510",
+    "name": "Jalen Milroe",
     "position": "QB",
-    "team": "PIT",
-    "rank": 315,
-    "tier": 27,
-    "custom_value": 159
-  },
-  {
-    "player_id": "11626",
-    "name": "Xavier Legette",
-    "position": "WR",
-    "team": "CAR",
-    "rank": 316,
-    "tier": 27,
-    "custom_value": 155
-  },
-  {
-    "player_id": "5906",
-    "name": "Dawson Knox",
-    "position": "TE",
-    "team": "BUF",
-    "rank": 317,
-    "tier": 27,
-    "custom_value": 153
-  },
-  {
-    "player_id": "13419",
-    "name": "Jaydn Ott",
-    "position": "RB",
-    "team": "KC",
-    "rank": 318,
-    "tier": 27,
-    "custom_value": 144
-  },
-  {
-    "player_id": "13380",
-    "name": "Brenen Thompson",
-    "position": "WR",
-    "team": "LAC",
-    "rank": 319,
-    "tier": 27,
-    "custom_value": 144
-  },
-  {
-    "player_id": "2307",
-    "name": "Marcus Mariota",
-    "position": "QB",
-    "team": "WAS",
-    "rank": 320,
-    "tier": 27,
-    "custom_value": 143
-  },
-  {
-    "player_id": "9506",
-    "name": "Sean Tucker",
-    "position": "RB",
-    "team": "TB",
-    "rank": 321,
-    "tier": 27,
-    "custom_value": 140
-  },
-  {
-    "player_id": "3286",
-    "name": "Demarcus Robinson",
-    "position": "WR",
-    "team": "SF",
-    "rank": 322,
-    "tier": 27,
-    "custom_value": 133
-  },
-  {
-    "player_id": "6826",
-    "name": "Cole Kmet",
-    "position": "TE",
-    "team": "CHI",
-    "rank": 323,
-    "tier": 27,
-    "custom_value": 131
-  },
-  {
-    "player_id": "4981",
-    "name": "Calvin Ridley",
-    "position": "WR",
-    "team": "TEN",
-    "rank": 324,
-    "tier": 27,
-    "custom_value": 131
-  },
-  {
-    "player_id": "4454",
-    "name": "Kendrick Bourne",
-    "position": "WR",
-    "team": "ARI",
-    "rank": 325,
-    "tier": 28,
-    "custom_value": 130
+    "team": "SEA",
+    "rank": 306,
+    "tier": 26,
+    "custom_value": 192
   },
   {
     "player_id": "12700",
     "name": "Gavin Bartholomew",
     "position": "TE",
     "team": "MIN",
+    "rank": 307,
+    "tier": 26,
+    "custom_value": 188
+  },
+  {
+    "player_id": "3634",
+    "name": "Kalif Raymond",
+    "position": "WR",
+    "team": "CHI",
+    "rank": 308,
+    "tier": 26,
+    "custom_value": 187
+  },
+  {
+    "player_id": "6768",
+    "name": "Tua Tagovailoa",
+    "position": "QB",
+    "team": "ATL",
+    "rank": 309,
+    "tier": 26,
+    "custom_value": 186
+  },
+  {
+    "player_id": "7694",
+    "name": "Tommy Tremble",
+    "position": "TE",
+    "team": "CAR",
+    "rank": 310,
+    "tier": 26,
+    "custom_value": 182
+  },
+  {
+    "player_id": "6130",
+    "name": "Devin Singletary",
+    "position": "RB",
+    "team": "NYG",
+    "rank": 311,
+    "tier": 26,
+    "custom_value": 180
+  },
+  {
+    "player_id": "12531",
+    "name": "Trevor Etienne",
+    "position": "RB",
+    "team": "CAR",
+    "rank": 312,
+    "tier": 26,
+    "custom_value": 177
+  },
+  {
+    "player_id": "8119",
+    "name": "Jahan Dotson",
+    "position": "WR",
+    "team": "ATL",
+    "rank": 313,
+    "tier": 27,
+    "custom_value": 165
+  },
+  {
+    "player_id": "12511",
+    "name": "Will Howard",
+    "position": "QB",
+    "team": "PIT",
+    "rank": 314,
+    "tier": 27,
+    "custom_value": 153
+  },
+  {
+    "player_id": "6039",
+    "name": "Ty Johnson",
+    "position": "RB",
+    "team": "BUF",
+    "rank": 315,
+    "tier": 27,
+    "custom_value": 150
+  },
+  {
+    "player_id": "2307",
+    "name": "Marcus Mariota",
+    "position": "QB",
+    "team": "WAS",
+    "rank": 316,
+    "tier": 27,
+    "custom_value": 147
+  },
+  {
+    "player_id": "12544",
+    "name": "LeQuint Allen Jr.",
+    "position": "RB",
+    "team": "JAX",
+    "rank": 317,
+    "tier": 27,
+    "custom_value": 142
+  },
+  {
+    "player_id": "13380",
+    "name": "Brenen Thompson",
+    "position": "WR",
+    "team": "LAC",
+    "rank": 318,
+    "tier": 27,
+    "custom_value": 140
+  },
+  {
+    "player_id": "8188",
+    "name": "Tyquan Thornton",
+    "position": "WR",
+    "team": "KC",
+    "rank": 319,
+    "tier": 27,
+    "custom_value": 139
+  },
+  {
+    "player_id": "12503",
+    "name": "Isaiah Bond",
+    "position": "WR",
+    "team": "CLE",
+    "rank": 320,
+    "tier": 27,
+    "custom_value": 138
+  },
+  {
+    "player_id": "11626",
+    "name": "Xavier Legette",
+    "position": "WR",
+    "team": "CAR",
+    "rank": 321,
+    "tier": 27,
+    "custom_value": 136
+  },
+  {
+    "player_id": "2306",
+    "name": "Jameis Winston",
+    "position": "QB",
+    "team": "NYG",
+    "rank": 322,
+    "tier": 27,
+    "custom_value": 134
+  },
+  {
+    "player_id": "4981",
+    "name": "Calvin Ridley",
+    "position": "WR",
+    "team": "TEN",
+    "rank": 323,
+    "tier": 27,
+    "custom_value": 132
+  },
+  {
+    "player_id": "11597",
+    "name": "Theo Johnson",
+    "position": "TE",
+    "team": "NYG",
+    "rank": 324,
+    "tier": 27,
+    "custom_value": 132
+  },
+  {
+    "player_id": "8127",
+    "name": "Charlie Kolar",
+    "position": "TE",
+    "team": "LAC",
+    "rank": 325,
+    "tier": 28,
+    "custom_value": 130
+  },
+  {
+    "player_id": "12467",
+    "name": "Jordan James",
+    "position": "RB",
+    "team": "SF",
     "rank": 326,
     "tier": 28,
-    "custom_value": 128
+    "custom_value": 129
   },
   {
     "player_id": "13282",
@@ -2943,67 +2943,67 @@
     "custom_value": 126
   },
   {
-    "player_id": "12544",
-    "name": "LeQuint Allen Jr.",
-    "position": "RB",
-    "team": "JAX",
+    "player_id": "13533",
+    "name": "Barion Brown",
+    "position": "WR",
+    "team": "NO",
     "rank": 328,
     "tier": 28,
-    "custom_value": 124
+    "custom_value": 125
   },
   {
-    "player_id": "7562",
-    "name": "Tutu Atwell",
-    "position": "WR",
-    "team": "LAR",
+    "player_id": "11256",
+    "name": "Tyson Bagent",
+    "position": "QB",
+    "team": "CHI",
     "rank": 329,
     "tier": 28,
-    "custom_value": 122
-  },
-  {
-    "player_id": "9494",
-    "name": "Marvin Mims Jr.",
-    "position": "WR",
-    "team": "DEN",
-    "rank": 330,
-    "tier": 28,
-    "custom_value": 118
-  },
-  {
-    "player_id": "12505",
-    "name": "Jalen Royals",
-    "position": "WR",
-    "team": "KC",
-    "rank": 331,
-    "tier": 28,
-    "custom_value": 115
-  },
-  {
-    "player_id": "2306",
-    "name": "Jameis Winston",
-    "position": "QB",
-    "team": "NYG",
-    "rank": 332,
-    "tier": 28,
-    "custom_value": 113
-  },
-  {
-    "player_id": "7528",
-    "name": "Najee Harris",
-    "position": "RB",
-    "team": "FA",
-    "rank": 333,
-    "tier": 28,
-    "custom_value": 113
+    "custom_value": 125
   },
   {
     "player_id": "13329",
     "name": "Malik Benson",
     "position": "WR",
     "team": "LV",
+    "rank": 330,
+    "tier": 28,
+    "custom_value": 120
+  },
+  {
+    "player_id": "11571",
+    "name": "Isaiah Davis",
+    "position": "RB",
+    "team": "NYJ",
+    "rank": 331,
+    "tier": 28,
+    "custom_value": 111
+  },
+  {
+    "player_id": "12505",
+    "name": "Jalen Royals",
+    "position": "WR",
+    "team": "KC",
+    "rank": 332,
+    "tier": 28,
+    "custom_value": 106
+  },
+  {
+    "player_id": "13419",
+    "name": "Jaydn Ott",
+    "position": "RB",
+    "team": "KC",
+    "rank": 333,
+    "tier": 28,
+    "custom_value": 102
+  },
+  {
+    "player_id": "13277",
+    "name": "CJ Donaldson",
+    "position": "RB",
+    "team": "NO",
     "rank": 334,
     "tier": 28,
-    "custom_value": 110
+    "custom_value": 102
   },
   {
     "player_id": "7828",
@@ -3012,169 +3012,169 @@
     "team": "KC",
     "rank": 335,
     "tier": 28,
-    "custom_value": 107
-  },
-  {
-    "player_id": "7561",
-    "name": "Elijah Mitchell",
-    "position": "RB",
-    "team": "PHI",
-    "rank": 336,
-    "tier": 28,
-    "custom_value": 106
-  },
-  {
-    "player_id": "8180",
-    "name": "Jalen Nailor",
-    "position": "WR",
-    "team": "LV",
-    "rank": 337,
-    "tier": 29,
-    "custom_value": 105
-  },
-  {
-    "player_id": "19",
-    "name": "Joe Flacco",
-    "position": "QB",
-    "team": "CIN",
-    "rank": 338,
-    "tier": 29,
-    "custom_value": 103
-  },
-  {
-    "player_id": "8698",
-    "name": "Jake Tonges",
-    "position": "TE",
-    "team": "SF",
-    "rank": 339,
-    "tier": 29,
-    "custom_value": 102
-  },
-  {
-    "player_id": "12455",
-    "name": "Brashard Smith",
-    "position": "RB",
-    "team": "KC",
-    "rank": 340,
-    "tier": 29,
     "custom_value": 101
   },
   {
-    "player_id": "11435",
-    "name": "Emanuel Wilson",
+    "player_id": "9506",
+    "name": "Sean Tucker",
     "position": "RB",
-    "team": "SEA",
-    "rank": 341,
-    "tier": 29,
-    "custom_value": 99
+    "team": "TB",
+    "rank": 336,
+    "tier": 28,
+    "custom_value": 101
   },
   {
-    "player_id": "12503",
-    "name": "Isaiah Bond",
+    "player_id": "4950",
+    "name": "Christian Kirk",
     "position": "WR",
-    "team": "CLE",
-    "rank": 342,
+    "team": "SF",
+    "rank": 337,
     "tier": 29,
     "custom_value": 97
   },
   {
-    "player_id": "11256",
-    "name": "Tyson Bagent",
-    "position": "QB",
-    "team": "CHI",
+    "player_id": "5906",
+    "name": "Dawson Knox",
+    "position": "TE",
+    "team": "BUF",
+    "rank": 338,
+    "tier": 29,
+    "custom_value": 97
+  },
+  {
+    "player_id": "13297",
+    "name": "Reggie Virgil",
+    "position": "WR",
+    "team": "ARI",
+    "rank": 339,
+    "tier": 29,
+    "custom_value": 96
+  },
+  {
+    "player_id": "9481",
+    "name": "Luke Musgrave",
+    "position": "TE",
+    "team": "GB",
+    "rank": 340,
+    "tier": 29,
+    "custom_value": 94
+  },
+  {
+    "player_id": "13477",
+    "name": "Colbie Young",
+    "position": "WR",
+    "team": "CIN",
+    "rank": 341,
+    "tier": 29,
+    "custom_value": 91
+  },
+  {
+    "player_id": "12541",
+    "name": "Dont'e Thornton Jr.",
+    "position": "WR",
+    "team": "LV",
+    "rank": 342,
+    "tier": 29,
+    "custom_value": 91
+  },
+  {
+    "player_id": "3155",
+    "name": "Laquon Treadwell",
+    "position": "WR",
+    "team": "IND",
     "rank": 343,
     "tier": 29,
-    "custom_value": 95
+    "custom_value": 89
   },
   {
-    "player_id": "12048",
-    "name": "George Holani",
-    "position": "RB",
-    "team": "SEA",
+    "player_id": "9230",
+    "name": "Tanner McKee",
+    "position": "QB",
+    "team": "PHI",
     "rank": 344,
     "tier": 29,
-    "custom_value": 88
+    "custom_value": 89
   },
   {
-    "player_id": "11597",
-    "name": "Theo Johnson",
-    "position": "TE",
-    "team": "NYG",
+    "player_id": "8917",
+    "name": "KaVontae Turpin",
+    "position": "WR",
+    "team": "DAL",
     "rank": 345,
     "tier": 29,
-    "custom_value": 88
+    "custom_value": 83
   },
   {
-    "player_id": "6427",
-    "name": "Ashton Dulin",
-    "position": "WR",
+    "player_id": "12470",
+    "name": "Riley Leonard",
+    "position": "QB",
     "team": "IND",
     "rank": 346,
     "tier": 29,
-    "custom_value": 87
+    "custom_value": 83
   },
   {
-    "player_id": "11596",
-    "name": "Ben Sinnott",
-    "position": "TE",
-    "team": "WAS",
+    "player_id": "3286",
+    "name": "Demarcus Robinson",
+    "position": "WR",
+    "team": "SF",
     "rank": 347,
     "tier": 29,
-    "custom_value": 86
-  },
-  {
-    "player_id": "10226",
-    "name": "Andrei Iosivas",
-    "position": "WR",
-    "team": "CIN",
-    "rank": 348,
-    "tier": 29,
-    "custom_value": 85
+    "custom_value": 82
   },
   {
     "player_id": "12641",
     "name": "Jaylin Lane",
     "position": "WR",
     "team": "WAS",
-    "rank": 349,
-    "tier": 30,
-    "custom_value": 84
-  },
-  {
-    "player_id": "13533",
-    "name": "Barion Brown",
-    "position": "WR",
-    "team": "NO",
-    "rank": 350,
-    "tier": 30,
-    "custom_value": 83
+    "rank": 348,
+    "tier": 29,
+    "custom_value": 77
   },
   {
     "player_id": "7083",
     "name": "Tyler Huntley",
     "position": "QB",
     "team": "BAL",
-    "rank": 351,
-    "tier": 30,
-    "custom_value": 77
-  },
-  {
-    "player_id": "13400",
-    "name": "Justin Joly",
-    "position": "TE",
-    "team": "MIA",
-    "rank": 352,
+    "rank": 349,
     "tier": 30,
     "custom_value": 74
   },
   {
-    "player_id": "13603",
-    "name": "Gregory Desrosiers",
-    "position": "RB",
+    "player_id": "7090",
+    "name": "Darnell Mooney",
+    "position": "WR",
     "team": "NYG",
-    "rank": 353,
+    "rank": 350,
+    "tier": 30,
+    "custom_value": 74
+  },
+  {
+    "player_id": "4454",
+    "name": "Kendrick Bourne",
+    "position": "WR",
+    "team": "ARI",
+    "rank": 351,
     "tier": 30,
     "custom_value": 72
+  },
+  {
+    "player_id": "9494",
+    "name": "Marvin Mims Jr.",
+    "position": "WR",
+    "team": "DEN",
+    "rank": 352,
+    "tier": 30,
+    "custom_value": 72
+  },
+  {
+    "player_id": "13602",
+    "name": "Jack Strand",
+    "position": "QB",
+    "team": "ATL",
+    "rank": 353,
+    "tier": 30,
+    "custom_value": 69
   },
   {
     "player_id": "13306",
@@ -3186,389 +3186,398 @@
     "custom_value": 68
   },
   {
-    "player_id": "9230",
-    "name": "Tanner McKee",
-    "position": "QB",
+    "player_id": "1339",
+    "name": "Zach Ertz",
+    "position": "TE",
     "team": "PHI",
     "rank": 355,
+    "tier": 30,
+    "custom_value": 68
+  },
+  {
+    "player_id": "12455",
+    "name": "Brashard Smith",
+    "position": "RB",
+    "team": "KC",
+    "rank": 356,
+    "tier": 30,
+    "custom_value": 67
+  },
+  {
+    "player_id": "7561",
+    "name": "Elijah Mitchell",
+    "position": "RB",
+    "team": "PHI",
+    "rank": 357,
     "tier": 30,
     "custom_value": 66
   },
   {
-    "player_id": "3161",
-    "name": "Carson Wentz",
+    "player_id": "19",
+    "name": "Joe Flacco",
     "position": "QB",
-    "team": "MIN",
-    "rank": 356,
-    "tier": 30,
-    "custom_value": 64
-  },
-  {
-    "player_id": "4950",
-    "name": "Christian Kirk",
-    "position": "WR",
-    "team": "SF",
-    "rank": 357,
-    "tier": 30,
-    "custom_value": 64
-  },
-  {
-    "player_id": "8125",
-    "name": "Calvin Austin III",
-    "position": "WR",
-    "team": "NYG",
+    "team": "CIN",
     "rank": 358,
     "tier": 30,
-    "custom_value": 64
-  },
-  {
-    "player_id": "13602",
-    "name": "Jack Strand",
-    "position": "QB",
-    "team": "ATL",
-    "rank": 359,
-    "tier": 30,
-    "custom_value": 61
-  },
-  {
-    "player_id": "13404",
-    "name": "Garrett Nussmeier",
-    "position": "QB",
-    "team": "KC",
-    "rank": 360,
-    "tier": 30,
-    "custom_value": 61
-  },
-  {
-    "player_id": "12541",
-    "name": "Dont'e Thornton Jr.",
-    "position": "WR",
-    "team": "LV",
-    "rank": 361,
-    "tier": 31,
-    "custom_value": 60
-  },
-  {
-    "player_id": "12969",
-    "name": "Lan Larison",
-    "position": "RB",
-    "team": "NE",
-    "rank": 362,
-    "tier": 31,
-    "custom_value": 58
-  },
-  {
-    "player_id": "6011",
-    "name": "Gardner Minshew II",
-    "position": "QB",
-    "team": "ARI",
-    "rank": 363,
-    "tier": 31,
-    "custom_value": 57
-  },
-  {
-    "player_id": "11571",
-    "name": "Isaiah Davis",
-    "position": "RB",
-    "team": "NYJ",
-    "rank": 364,
-    "tier": 31,
-    "custom_value": 57
-  },
-  {
-    "player_id": "13350",
-    "name": "Joe Fagnano",
-    "position": "QB",
-    "team": "BAL",
-    "rank": 365,
-    "tier": 31,
-    "custom_value": 56
-  },
-  {
-    "player_id": "11199",
-    "name": "Emari Demercado",
-    "position": "RB",
-    "team": "HOU",
-    "rank": 366,
-    "tier": 31,
-    "custom_value": 54
-  },
-  {
-    "player_id": "13423",
-    "name": "Eli Heidenreich",
-    "position": "RB",
-    "team": "PIT",
-    "rank": 367,
-    "tier": 31,
-    "custom_value": 53
-  },
-  {
-    "player_id": "12473",
-    "name": "Mitchell Evans",
-    "position": "TE",
-    "team": "CAR",
-    "rank": 368,
-    "tier": 31,
-    "custom_value": 53
-  },
-  {
-    "player_id": "7090",
-    "name": "Darnell Mooney",
-    "position": "WR",
-    "team": "NYG",
-    "rank": 369,
-    "tier": 31,
-    "custom_value": 52
-  },
-  {
-    "player_id": "13726",
-    "name": "Camden Brown",
-    "position": "WR",
-    "team": "DAL",
-    "rank": 370,
-    "tier": 31,
-    "custom_value": 50
-  },
-  {
-    "player_id": "4137",
-    "name": "James Conner",
-    "position": "RB",
-    "team": "ARI",
-    "rank": 371,
-    "tier": 31,
-    "custom_value": 50
-  },
-  {
-    "player_id": "11651",
-    "name": "Isaac Guerendo",
-    "position": "RB",
-    "team": "SF",
-    "rank": 372,
-    "tier": 31,
-    "custom_value": 48
-  },
-  {
-    "player_id": "13401",
-    "name": "Michael Trigg",
-    "position": "TE",
-    "team": "DAL",
-    "rank": 373,
-    "tier": 32,
-    "custom_value": 45
-  },
-  {
-    "player_id": "8225",
-    "name": "Daniel Bellinger",
-    "position": "TE",
-    "team": "TEN",
-    "rank": 374,
-    "tier": 32,
-    "custom_value": 44
-  },
-  {
-    "player_id": "7608",
-    "name": "Khalil Herbert",
-    "position": "RB",
-    "team": "ATL",
-    "rank": 375,
-    "tier": 32,
-    "custom_value": 42
-  },
-  {
-    "player_id": "10231",
-    "name": "Elijah Higgins",
-    "position": "TE",
-    "team": "ARI",
-    "rank": 376,
-    "tier": 32,
-    "custom_value": 39
-  },
-  {
-    "player_id": "12500",
-    "name": "Quinn Ewers",
-    "position": "QB",
-    "team": "JAX",
-    "rank": 377,
-    "tier": 32,
-    "custom_value": 39
-  },
-  {
-    "player_id": "8917",
-    "name": "KaVontae Turpin",
-    "position": "WR",
-    "team": "DAL",
-    "rank": 378,
-    "tier": 32,
-    "custom_value": 38
-  },
-  {
-    "player_id": "5857",
-    "name": "Noah Fant",
-    "position": "TE",
-    "team": "NO",
-    "rank": 379,
-    "tier": 32,
-    "custom_value": 37
-  },
-  {
-    "player_id": "13415",
-    "name": "Haynes King",
-    "position": "QB",
-    "team": "CAR",
-    "rank": 380,
-    "tier": 32,
-    "custom_value": 34
+    "custom_value": 66
   },
   {
     "player_id": "12543",
     "name": "Tahj Brooks",
     "position": "RB",
     "team": "CIN",
-    "rank": 381,
-    "tier": 32,
-    "custom_value": 32
+    "rank": 359,
+    "tier": 30,
+    "custom_value": 65
   },
   {
-    "player_id": "1837",
-    "name": "Jimmy Garoppolo",
-    "position": "QB",
-    "team": "FA",
-    "rank": 382,
-    "tier": 32,
-    "custom_value": 31
-  },
-  {
-    "player_id": "11592",
-    "name": "Erick All Jr.",
+    "player_id": "8698",
+    "name": "Jake Tonges",
     "position": "TE",
-    "team": "CIN",
-    "rank": 383,
-    "tier": 32,
-    "custom_value": 31
+    "team": "SF",
+    "rank": 360,
+    "tier": 30,
+    "custom_value": 64
   },
   {
-    "player_id": "11629",
-    "name": "Devontez Walker",
+    "player_id": "3161",
+    "name": "Carson Wentz",
+    "position": "QB",
+    "team": "MIN",
+    "rank": 361,
+    "tier": 31,
+    "custom_value": 62
+  },
+  {
+    "player_id": "10231",
+    "name": "Elijah Higgins",
+    "position": "TE",
+    "team": "ARI",
+    "rank": 362,
+    "tier": 31,
+    "custom_value": 59
+  },
+  {
+    "player_id": "8180",
+    "name": "Jalen Nailor",
     "position": "WR",
-    "team": "BAL",
-    "rank": 384,
-    "tier": 32,
-    "custom_value": 28
+    "team": "LV",
+    "rank": 363,
+    "tier": 31,
+    "custom_value": 58
   },
   {
     "player_id": "11762",
     "name": "Anthony Gould",
     "position": "WR",
     "team": "IND",
-    "rank": 385,
-    "tier": 33,
-    "custom_value": 27
+    "rank": 364,
+    "tier": 31,
+    "custom_value": 55
   },
   {
-    "player_id": "6136",
-    "name": "Jarrett Stidham",
-    "position": "QB",
-    "team": "DEN",
-    "rank": 386,
-    "tier": 33,
-    "custom_value": 27
-  },
-  {
-    "player_id": "8162",
-    "name": "Sam Howell",
-    "position": "QB",
-    "team": "DAL",
-    "rank": 387,
-    "tier": 33,
-    "custom_value": 26
-  },
-  {
-    "player_id": "12486",
-    "name": "Dillon Gabriel",
-    "position": "QB",
-    "team": "CLE",
-    "rank": 388,
-    "tier": 33,
-    "custom_value": 23
-  },
-  {
-    "player_id": "12470",
-    "name": "Riley Leonard",
-    "position": "QB",
-    "team": "IND",
-    "rank": 389,
-    "tier": 33,
-    "custom_value": 22
-  },
-  {
-    "player_id": "11608",
-    "name": "Isaiah Williams",
-    "position": "WR",
-    "team": "NYJ",
-    "rank": 390,
-    "tier": 33,
-    "custom_value": 20
-  },
-  {
-    "player_id": "6149",
-    "name": "Darius Slayton",
-    "position": "WR",
-    "team": "FA",
-    "rank": 391,
-    "tier": 33,
-    "custom_value": 18
-  },
-  {
-    "player_id": "9999",
-    "name": "Will Levis",
-    "position": "QB",
-    "team": "NYJ",
-    "rank": 392,
-    "tier": 33,
-    "custom_value": 16
-  },
-  {
-    "player_id": "10235",
-    "name": "Roschon Johnson",
+    "player_id": "12048",
+    "name": "George Holani",
     "position": "RB",
-    "team": "CHI",
-    "rank": 393,
-    "tier": 33,
-    "custom_value": 13
+    "team": "SEA",
+    "rank": 365,
+    "tier": 31,
+    "custom_value": 53
   },
   {
-    "player_id": "4179",
-    "name": "Joshua Dobbs",
+    "player_id": "10226",
+    "name": "Andrei Iosivas",
+    "position": "WR",
+    "team": "CIN",
+    "rank": 366,
+    "tier": 31,
+    "custom_value": 52
+  },
+  {
+    "player_id": "11596",
+    "name": "Ben Sinnott",
+    "position": "TE",
+    "team": "WAS",
+    "rank": 367,
+    "tier": 31,
+    "custom_value": 51
+  },
+  {
+    "player_id": "12500",
+    "name": "Quinn Ewers",
     "position": "QB",
-    "team": "DET",
-    "rank": 394,
-    "tier": 33,
-    "custom_value": 12
+    "team": "JAX",
+    "rank": 368,
+    "tier": 31,
+    "custom_value": 50
+  },
+  {
+    "player_id": "6427",
+    "name": "Ashton Dulin",
+    "position": "WR",
+    "team": "IND",
+    "rank": 369,
+    "tier": 31,
+    "custom_value": 48
+  },
+  {
+    "player_id": "13408",
+    "name": "Tanner Koziol",
+    "position": "TE",
+    "team": "JAX",
+    "rank": 370,
+    "tier": 31,
+    "custom_value": 45
+  },
+  {
+    "player_id": "13603",
+    "name": "Gregory Desrosiers",
+    "position": "RB",
+    "team": "NYG",
+    "rank": 371,
+    "tier": 31,
+    "custom_value": 43
+  },
+  {
+    "player_id": "11562",
+    "name": "Spencer Rattler",
+    "position": "QB",
+    "team": "NO",
+    "rank": 372,
+    "tier": 31,
+    "custom_value": 43
+  },
+  {
+    "player_id": "13400",
+    "name": "Justin Joly",
+    "position": "TE",
+    "team": "MIA",
+    "rank": 373,
+    "tier": 32,
+    "custom_value": 41
   },
   {
     "player_id": "7585",
     "name": "Davis Mills",
     "position": "QB",
     "team": "HOU",
-    "rank": 395,
-    "tier": 33,
-    "custom_value": 9
+    "rank": 374,
+    "tier": 32,
+    "custom_value": 41
   },
   {
-    "player_id": "10866",
-    "name": "Aidan O'Connell",
+    "player_id": "13404",
+    "name": "Garrett Nussmeier",
     "position": "QB",
+    "team": "KC",
+    "rank": 375,
+    "tier": 32,
+    "custom_value": 39
+  },
+  {
+    "player_id": "4098",
+    "name": "Kareem Hunt",
+    "position": "RB",
+    "team": "FA",
+    "rank": 376,
+    "tier": 32,
+    "custom_value": 39
+  },
+  {
+    "player_id": "8125",
+    "name": "Calvin Austin III",
+    "position": "WR",
+    "team": "NYG",
+    "rank": 377,
+    "tier": 32,
+    "custom_value": 38
+  },
+  {
+    "player_id": "9999",
+    "name": "Will Levis",
+    "position": "QB",
+    "team": "NYJ",
+    "rank": 378,
+    "tier": 32,
+    "custom_value": 37
+  },
+  {
+    "player_id": "11651",
+    "name": "Isaac Guerendo",
+    "position": "RB",
+    "team": "SF",
+    "rank": 379,
+    "tier": 32,
+    "custom_value": 37
+  },
+  {
+    "player_id": "10857",
+    "name": "Stetson Bennett IV",
+    "position": "QB",
+    "team": "LAR",
+    "rank": 380,
+    "tier": 32,
+    "custom_value": 36
+  },
+  {
+    "player_id": "12969",
+    "name": "Lan Larison",
+    "position": "RB",
+    "team": "NE",
+    "rank": 381,
+    "tier": 32,
+    "custom_value": 33
+  },
+  {
+    "player_id": "13335",
+    "name": "Cole Payton",
+    "position": "QB",
+    "team": "PHI",
+    "rank": 382,
+    "tier": 32,
+    "custom_value": 32
+  },
+  {
+    "player_id": "12473",
+    "name": "Mitchell Evans",
+    "position": "TE",
+    "team": "CAR",
+    "rank": 383,
+    "tier": 32,
+    "custom_value": 32
+  },
+  {
+    "player_id": "8162",
+    "name": "Sam Howell",
+    "position": "QB",
+    "team": "DAL",
+    "rank": 384,
+    "tier": 32,
+    "custom_value": 31
+  },
+  {
+    "player_id": "12486",
+    "name": "Dillon Gabriel",
+    "position": "QB",
+    "team": "CLE",
+    "rank": 385,
+    "tier": 33,
+    "custom_value": 26
+  },
+  {
+    "player_id": "8225",
+    "name": "Daniel Bellinger",
+    "position": "TE",
+    "team": "TEN",
+    "rank": 386,
+    "tier": 33,
+    "custom_value": 25
+  },
+  {
+    "player_id": "13350",
+    "name": "Joe Fagnano",
+    "position": "QB",
+    "team": "BAL",
+    "rank": 387,
+    "tier": 33,
+    "custom_value": 24
+  },
+  {
+    "player_id": "7608",
+    "name": "Khalil Herbert",
+    "position": "RB",
+    "team": "ATL",
+    "rank": 388,
+    "tier": 33,
+    "custom_value": 22
+  },
+  {
+    "player_id": "11199",
+    "name": "Emari Demercado",
+    "position": "RB",
+    "team": "HOU",
+    "rank": 389,
+    "tier": 33,
+    "custom_value": 22
+  },
+  {
+    "player_id": "11574",
+    "name": "Dylan Laube",
+    "position": "RB",
     "team": "LV",
+    "rank": 390,
+    "tier": 33,
+    "custom_value": 19
+  },
+  {
+    "player_id": "1837",
+    "name": "Jimmy Garoppolo",
+    "position": "QB",
+    "team": "FA",
+    "rank": 391,
+    "tier": 33,
+    "custom_value": 18
+  },
+  {
+    "player_id": "6011",
+    "name": "Gardner Minshew II",
+    "position": "QB",
+    "team": "ARI",
+    "rank": 392,
+    "tier": 33,
+    "custom_value": 16
+  },
+  {
+    "player_id": "13423",
+    "name": "Eli Heidenreich",
+    "position": "RB",
+    "team": "PIT",
+    "rank": 393,
+    "tier": 33,
+    "custom_value": 15
+  },
+  {
+    "player_id": "6136",
+    "name": "Jarrett Stidham",
+    "position": "QB",
+    "team": "DEN",
+    "rank": 394,
+    "tier": 33,
+    "custom_value": 15
+  },
+  {
+    "player_id": "13726",
+    "name": "Camden Brown",
+    "position": "WR",
+    "team": "DAL",
+    "rank": 395,
+    "tier": 33,
+    "custom_value": 12
+  },
+  {
+    "player_id": "4179",
+    "name": "Joshua Dobbs",
+    "position": "QB",
+    "team": "DET",
     "rank": 396,
     "tier": 33,
     "custom_value": 6
+  },
+  {
+    "player_id": "8116",
+    "name": "Pierre Strong Jr.",
+    "position": "RB",
+    "team": "GB",
+    "rank": 397,
+    "tier": 34,
+    "custom_value": 4
   },
   {
     "player_id": "LAR",
     "name": "Los Angeles Rams",
     "position": "DEF",
     "team": "LAR",
-    "rank": 397,
+    "rank": 398,
     "tier": 34,
     "custom_value": 0
   },
@@ -3577,7 +3586,7 @@
     "name": "Brandon Aubrey",
     "position": "K",
     "team": "DAL",
-    "rank": 398,
+    "rank": 399,
     "tier": 34,
     "custom_value": 0
   },
@@ -3586,7 +3595,7 @@
     "name": "Houston Texans",
     "position": "DEF",
     "team": "HOU",
-    "rank": 399,
+    "rank": 400,
     "tier": 34,
     "custom_value": 0
   },
@@ -3595,7 +3604,7 @@
     "name": "Seattle Seahawks",
     "position": "DEF",
     "team": "SEA",
-    "rank": 400,
+    "rank": 401,
     "tier": 34,
     "custom_value": 0
   },
@@ -3604,7 +3613,7 @@
     "name": "Denver Broncos",
     "position": "DEF",
     "team": "DEN",
-    "rank": 401,
+    "rank": 402,
     "tier": 34,
     "custom_value": 0
   },
@@ -3613,7 +3622,7 @@
     "name": "Cameron Dicker",
     "position": "K",
     "team": "LAC",
-    "rank": 402,
+    "rank": 403,
     "tier": 34,
     "custom_value": 0
   },
@@ -3622,7 +3631,7 @@
     "name": "Philadelphia Eagles",
     "position": "DEF",
     "team": "PHI",
-    "rank": 403,
+    "rank": 404,
     "tier": 34,
     "custom_value": 0
   },
@@ -3631,7 +3640,7 @@
     "name": "Jason Myers",
     "position": "K",
     "team": "SEA",
-    "rank": 404,
+    "rank": 405,
     "tier": 34,
     "custom_value": 0
   },
@@ -3640,7 +3649,7 @@
     "name": "Ka'imi Fairbairn",
     "position": "K",
     "team": "HOU",
-    "rank": 405,
+    "rank": 406,
     "tier": 34,
     "custom_value": 0
   },
@@ -3649,7 +3658,7 @@
     "name": "Cam Little",
     "position": "K",
     "team": "JAX",
-    "rank": 406,
+    "rank": 407,
     "tier": 34,
     "custom_value": 0
   },
@@ -3658,7 +3667,7 @@
     "name": "Baltimore Ravens",
     "position": "DEF",
     "team": "BAL",
-    "rank": 407,
+    "rank": 408,
     "tier": 34,
     "custom_value": 0
   },
@@ -3667,8 +3676,8 @@
     "name": "New England Patriots",
     "position": "DEF",
     "team": "NE",
-    "rank": 408,
-    "tier": 34,
+    "rank": 409,
+    "tier": 35,
     "custom_value": 0
   },
   {
@@ -3676,7 +3685,7 @@
     "name": "Jake Bates",
     "position": "K",
     "team": "DET",
-    "rank": 409,
+    "rank": 410,
     "tier": 35,
     "custom_value": 0
   },
@@ -3685,7 +3694,7 @@
     "name": "Chris Boswell",
     "position": "K",
     "team": "PIT",
-    "rank": 410,
+    "rank": 411,
     "tier": 35,
     "custom_value": 0
   },
@@ -3694,7 +3703,7 @@
     "name": "Pittsburgh Steelers",
     "position": "DEF",
     "team": "PIT",
-    "rank": 411,
+    "rank": 412,
     "tier": 35,
     "custom_value": 0
   },
@@ -3703,7 +3712,7 @@
     "name": "Minnesota Vikings",
     "position": "DEF",
     "team": "MIN",
-    "rank": 412,
+    "rank": 413,
     "tier": 35,
     "custom_value": 0
   },
@@ -3712,7 +3721,7 @@
     "name": "Harrison Mevis",
     "position": "K",
     "team": "FA",
-    "rank": 413,
+    "rank": 414,
     "tier": 35,
     "custom_value": 0
   },
@@ -3721,7 +3730,7 @@
     "name": "Jacksonville Jaguars",
     "position": "DEF",
     "team": "JAX",
-    "rank": 414,
+    "rank": 415,
     "tier": 35,
     "custom_value": 0
   },
@@ -3730,7 +3739,7 @@
     "name": "Harrison Butker",
     "position": "K",
     "team": "KC",
-    "rank": 415,
+    "rank": 416,
     "tier": 35,
     "custom_value": 0
   },
@@ -3739,7 +3748,7 @@
     "name": "Detroit Lions",
     "position": "DEF",
     "team": "DET",
-    "rank": 416,
+    "rank": 417,
     "tier": 35,
     "custom_value": 0
   },
@@ -3748,7 +3757,7 @@
     "name": "Will Reichard",
     "position": "K",
     "team": "MIN",
-    "rank": 417,
+    "rank": 418,
     "tier": 35,
     "custom_value": 0
   },
@@ -3757,7 +3766,7 @@
     "name": "Los Angeles Chargers",
     "position": "DEF",
     "team": "LAC",
-    "rank": 418,
+    "rank": 419,
     "tier": 35,
     "custom_value": 0
   },
@@ -3766,7 +3775,7 @@
     "name": "Tyler Loop",
     "position": "K",
     "team": "BAL",
-    "rank": 419,
+    "rank": 420,
     "tier": 35,
     "custom_value": 0
   },
@@ -3775,8 +3784,8 @@
     "name": "Evan McPherson",
     "position": "K",
     "team": "CIN",
-    "rank": 420,
-    "tier": 35,
+    "rank": 421,
+    "tier": 36,
     "custom_value": 0
   },
   {
@@ -3784,7 +3793,7 @@
     "name": "Eddy Pineiro",
     "position": "K",
     "team": "SF",
-    "rank": 421,
+    "rank": 422,
     "tier": 36,
     "custom_value": 0
   },
@@ -3793,7 +3802,7 @@
     "name": "Andy Borregales",
     "position": "K",
     "team": "NE",
-    "rank": 422,
+    "rank": 423,
     "tier": 36,
     "custom_value": 0
   },
@@ -3802,7 +3811,7 @@
     "name": "Trey Smack",
     "position": "K",
     "team": "GB",
-    "rank": 423,
+    "rank": 424,
     "tier": 36,
     "custom_value": 0
   },
@@ -3811,7 +3820,7 @@
     "name": "Dallas Cowboys",
     "position": "DEF",
     "team": "DAL",
-    "rank": 424,
+    "rank": 425,
     "tier": 36,
     "custom_value": 0
   },
@@ -3820,7 +3829,7 @@
     "name": "Green Bay Packers",
     "position": "DEF",
     "team": "GB",
-    "rank": 425,
+    "rank": 426,
     "tier": 36,
     "custom_value": 0
   },
@@ -3829,7 +3838,7 @@
     "name": "San Francisco 49ers",
     "position": "DEF",
     "team": "SF",
-    "rank": 426,
+    "rank": 427,
     "tier": 36,
     "custom_value": 0
   },
@@ -3838,7 +3847,7 @@
     "name": "Jake Elliott",
     "position": "K",
     "team": "PHI",
-    "rank": 427,
+    "rank": 428,
     "tier": 36,
     "custom_value": 0
   },
@@ -3847,7 +3856,7 @@
     "name": "Buffalo Bills",
     "position": "DEF",
     "team": "BUF",
-    "rank": 428,
+    "rank": 429,
     "tier": 36,
     "custom_value": 0
   },
@@ -3856,7 +3865,7 @@
     "name": "Chicago Bears",
     "position": "DEF",
     "team": "CHI",
-    "rank": 429,
+    "rank": 430,
     "tier": 36,
     "custom_value": 0
   },
@@ -3865,7 +3874,7 @@
     "name": "Indianapolis Colts",
     "position": "DEF",
     "team": "IND",
-    "rank": 430,
+    "rank": 431,
     "tier": 36,
     "custom_value": 0
   },
@@ -3874,7 +3883,7 @@
     "name": "Chase McLaughlin",
     "position": "K",
     "team": "TB",
-    "rank": 431,
+    "rank": 432,
     "tier": 36,
     "custom_value": 0
   },
@@ -3883,8 +3892,8 @@
     "name": "Kansas City Chiefs",
     "position": "DEF",
     "team": "KC",
-    "rank": 432,
-    "tier": 36,
+    "rank": 433,
+    "tier": 37,
     "custom_value": 0
   },
   {
@@ -3892,7 +3901,7 @@
     "name": "Cairo Santos",
     "position": "K",
     "team": "CHI",
-    "rank": 433,
+    "rank": 434,
     "tier": 37,
     "custom_value": 0
   },
@@ -3901,7 +3910,7 @@
     "name": "Atlanta Falcons",
     "position": "DEF",
     "team": "ATL",
-    "rank": 434,
+    "rank": 435,
     "tier": 37,
     "custom_value": 0
   },
@@ -3910,7 +3919,7 @@
     "name": "Tampa Bay Buccaneers",
     "position": "DEF",
     "team": "TB",
-    "rank": 435,
+    "rank": 436,
     "tier": 37,
     "custom_value": 0
   },
@@ -3919,7 +3928,7 @@
     "name": "Carolina Panthers",
     "position": "DEF",
     "team": "CAR",
-    "rank": 436,
+    "rank": 437,
     "tier": 37,
     "custom_value": 0
   },
@@ -3928,7 +3937,7 @@
     "name": "New York Giants",
     "position": "DEF",
     "team": "NYG",
-    "rank": 437,
+    "rank": 438,
     "tier": 37,
     "custom_value": 0
   },
@@ -3937,7 +3946,7 @@
     "name": "Cincinnati Bengals",
     "position": "DEF",
     "team": "CIN",
-    "rank": 438,
+    "rank": 439,
     "tier": 37,
     "custom_value": 0
   },
@@ -3946,7 +3955,7 @@
     "name": "New Orleans Saints",
     "position": "DEF",
     "team": "NO",
-    "rank": 439,
+    "rank": 440,
     "tier": 37,
     "custom_value": 0
   },
@@ -3955,7 +3964,7 @@
     "name": "Wil Lutz",
     "position": "K",
     "team": "DEN",
-    "rank": 440,
+    "rank": 441,
     "tier": 37,
     "custom_value": 0
   },
@@ -3964,7 +3973,7 @@
     "name": "Matt Gay",
     "position": "K",
     "team": "LV",
-    "rank": 441,
+    "rank": 442,
     "tier": 37,
     "custom_value": 0
   },
@@ -3973,7 +3982,7 @@
     "name": "Cleveland Browns",
     "position": "DEF",
     "team": "CLE",
-    "rank": 442,
+    "rank": 443,
     "tier": 37,
     "custom_value": 0
   },
@@ -3982,7 +3991,7 @@
     "name": "Riley Patterson",
     "position": "K",
     "team": "BAL",
-    "rank": 443,
+    "rank": 444,
     "tier": 37,
     "custom_value": 0
   },
@@ -3991,8 +4000,8 @@
     "name": "Charlie Smyth",
     "position": "K",
     "team": "NO",
-    "rank": 444,
-    "tier": 37,
+    "rank": 445,
+    "tier": 38,
     "custom_value": 0
   },
   {
@@ -4000,7 +4009,7 @@
     "name": "Tennessee Titans",
     "position": "DEF",
     "team": "TEN",
-    "rank": 445,
+    "rank": 446,
     "tier": 38,
     "custom_value": 0
   },
@@ -4009,7 +4018,7 @@
     "name": "Arizona Cardinals",
     "position": "DEF",
     "team": "ARI",
-    "rank": 446,
+    "rank": 447,
     "tier": 38,
     "custom_value": 0
   },
@@ -4018,7 +4027,7 @@
     "name": "Las Vegas Raiders",
     "position": "DEF",
     "team": "LV",
-    "rank": 447,
+    "rank": 448,
     "tier": 38,
     "custom_value": 0
   },
@@ -4027,7 +4036,7 @@
     "name": "New York Jets",
     "position": "DEF",
     "team": "NYJ",
-    "rank": 448,
+    "rank": 449,
     "tier": 38,
     "custom_value": 0
   },
@@ -4036,7 +4045,7 @@
     "name": "Nick Folk",
     "position": "K",
     "team": "FA",
-    "rank": 449,
+    "rank": 450,
     "tier": 38,
     "custom_value": 0
   },
@@ -4045,7 +4054,7 @@
     "name": "Tyler Bass",
     "position": "K",
     "team": "BUF",
-    "rank": 450,
+    "rank": 451,
     "tier": 38,
     "custom_value": 0
   },
@@ -4054,7 +4063,7 @@
     "name": "Miami Dolphins",
     "position": "DEF",
     "team": "MIA",
-    "rank": 451,
+    "rank": 452,
     "tier": 38,
     "custom_value": 0
   },
@@ -4063,7 +4072,7 @@
     "name": "Jake Moody",
     "position": "K",
     "team": "ATL",
-    "rank": 452,
+    "rank": 453,
     "tier": 38,
     "custom_value": 0
   },
@@ -4072,7 +4081,7 @@
     "name": "Younghoe Koo",
     "position": "K",
     "team": "FA",
-    "rank": 453,
+    "rank": 454,
     "tier": 38,
     "custom_value": 0
   },
@@ -4081,7 +4090,7 @@
     "name": "Andre Szmyt",
     "position": "K",
     "team": "CLE",
-    "rank": 454,
+    "rank": 455,
     "tier": 38,
     "custom_value": 0
   },
@@ -4090,7 +4099,7 @@
     "name": "Ryan Fitzgerald",
     "position": "K",
     "team": "CAR",
-    "rank": 455,
+    "rank": 456,
     "tier": 38,
     "custom_value": 0
   },
@@ -4099,8 +4108,8 @@
     "name": "Chad Ryland",
     "position": "K",
     "team": "ARI",
-    "rank": 456,
-    "tier": 38,
+    "rank": 457,
+    "tier": 39,
     "custom_value": 0
   },
   {
@@ -4108,7 +4117,7 @@
     "name": "Cade York",
     "position": "K",
     "team": "FA",
-    "rank": 457,
+    "rank": 458,
     "tier": 39,
     "custom_value": 0
   },
@@ -4117,7 +4126,7 @@
     "name": "Joey Slye",
     "position": "K",
     "team": "TEN",
-    "rank": 458,
+    "rank": 459,
     "tier": 39,
     "custom_value": 0
   },
@@ -4126,7 +4135,7 @@
     "name": "Dominic Zvada",
     "position": "K",
     "team": "NYG",
-    "rank": 459,
+    "rank": 460,
     "tier": 39,
     "custom_value": 0
   },
@@ -4135,7 +4144,7 @@
     "name": "Ben Sauls",
     "position": "K",
     "team": "FA",
-    "rank": 460,
+    "rank": 461,
     "tier": 39,
     "custom_value": 0
   },
@@ -4144,7 +4153,7 @@
     "name": "Spencer Shrader",
     "position": "K",
     "team": "IND",
-    "rank": 461,
+    "rank": 462,
     "tier": 39,
     "custom_value": 0
   },
@@ -4153,7 +4162,16 @@
     "name": "Lenny Krieg",
     "position": "K",
     "team": "FA",
-    "rank": 462,
+    "rank": 463,
+    "tier": 39,
+    "custom_value": 0
+  },
+  {
+    "player_id": "6268",
+    "name": "Matthew Wright",
+    "position": "K",
+    "team": "TEN",
+    "rank": 464,
     "tier": 39,
     "custom_value": 0
   },
@@ -4162,7 +4180,7 @@
     "name": "Jason Sanders",
     "position": "K",
     "team": "NYJ",
-    "rank": 463,
+    "rank": 465,
     "tier": 39,
     "custom_value": 0
   },
@@ -4171,7 +4189,7 @@
     "name": "Drew Stevens",
     "position": "K",
     "team": "WAS",
-    "rank": 464,
+    "rank": 466,
     "tier": 39,
     "custom_value": 0
   },
@@ -4180,16 +4198,7 @@
     "name": "Will Ferrin",
     "position": "K",
     "team": "FA",
-    "rank": 465,
-    "tier": 39,
-    "custom_value": 0
-  },
-  {
-    "player_id": "5230",
-    "name": "Michael Badgley",
-    "position": "K",
-    "team": "FA",
-    "rank": 466,
+    "rank": 467,
     "tier": 39,
     "custom_value": 0
   },
@@ -4198,8 +4207,17 @@
     "name": "Justin Tucker",
     "position": "K",
     "team": "KC",
-    "rank": 467,
+    "rank": 468,
     "tier": 39,
+    "custom_value": 0
+  },
+  {
+    "player_id": "5230",
+    "name": "Michael Badgley",
+    "position": "K",
+    "team": "FA",
+    "rank": 469,
+    "tier": 40,
     "custom_value": 0
   },
   {
@@ -4207,8 +4225,8 @@
     "name": "Daniel Carlson",
     "position": "K",
     "team": "MIA",
-    "rank": 468,
-    "tier": 39,
+    "rank": 470,
+    "tier": 40,
     "custom_value": 0
   },
   {
@@ -4216,7 +4234,7 @@
     "name": "Joshua Karty",
     "position": "K",
     "team": "LAR",
-    "rank": 469,
+    "rank": 471,
     "tier": 40,
     "custom_value": 0
   },
@@ -4225,7 +4243,7 @@
     "name": "Brandon McManus",
     "position": "K",
     "team": "LAR",
-    "rank": 470,
+    "rank": 472,
     "tier": 40,
     "custom_value": 0
   },
@@ -4234,7 +4252,7 @@
     "name": "Matt Prater",
     "position": "K",
     "team": "FA",
-    "rank": 471,
+    "rank": 473,
     "tier": 40,
     "custom_value": 0
   },
@@ -4243,7 +4261,7 @@
     "name": "Blake Grupe",
     "position": "K",
     "team": "LAR",
-    "rank": 472,
+    "rank": 474,
     "tier": 40,
     "custom_value": 0
   },
@@ -4252,7 +4270,7 @@
     "name": "Graham Gano",
     "position": "K",
     "team": "FA",
-    "rank": 473,
+    "rank": 475,
     "tier": 40,
     "custom_value": 0
   },
@@ -4261,7 +4279,7 @@
     "name": "Kansei Matsuzawa",
     "position": "K",
     "team": "LV",
-    "rank": 474,
+    "rank": 476,
     "tier": 40,
     "custom_value": 0
   },
@@ -4270,7 +4288,7 @@
     "name": "Alex Kessman",
     "position": "K",
     "team": "CAR",
-    "rank": 475,
+    "rank": 477,
     "tier": 40,
     "custom_value": 0
   },
@@ -4279,7 +4297,7 @@
     "name": "Zane Gonzalez",
     "position": "K",
     "team": "FA",
-    "rank": 476,
+    "rank": 478,
     "tier": 40,
     "custom_value": 0
   },
@@ -4288,7 +4306,7 @@
     "name": "Tyler Davis",
     "position": "K",
     "team": "FA",
-    "rank": 477,
+    "rank": 479,
     "tier": 40,
     "custom_value": 0
   },
@@ -4297,7 +4315,7 @@
     "name": "Washington Commanders",
     "position": "DEF",
     "team": "WAS",
-    "rank": 478,
+    "rank": 480,
     "tier": 40,
     "custom_value": 0
   }
