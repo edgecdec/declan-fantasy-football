@@ -22,7 +22,7 @@ import { SleeperService, type SleeperLeague } from '@/services/sleeper/sleeperSe
  * is what makes a 6-of-10 league and a 6-of-12 league addable on one line.
  */
 
-type Who = { username?: string | null; discordUserId?: string | null };
+export type Who = { username?: string | null; discordUserId?: string | null };
 
 type Resolved =
   | { ok: true; userId: string; displayName: string; season: string; leagues: SleeperLeague[] }
@@ -42,7 +42,10 @@ export type OverviewLoad<T> =
   | { status: 200; body: T }
   | { status: 400 | 404; body: { ok: false; error: string } };
 
-async function resolveUser(who: Who): Promise<Resolved> {
+/** The Sleeper user behind a username or a linked Discord account. */
+export async function resolveManager(who: Who): Promise<
+  { ok: true; userId: string; displayName: string } | { ok: false; status: 400 | 404; error: string }
+> {
   let userId: string | null = null;
   let displayName = '';
   if (who.discordUserId) {
@@ -58,7 +61,13 @@ async function resolveUser(who: Who): Promise<Resolved> {
   } else {
     return { ok: false, status: 400, error: 'username or discordUserId is required.' };
   }
+  return { ok: true, userId, displayName };
+}
 
+async function resolveUser(who: Who): Promise<Resolved> {
+  const manager = await resolveManager(who);
+  if (!manager.ok) return manager;
+  const { userId, displayName } = manager;
   const season = await getDefaultSeason('results');
   const leagues = (await SleeperService.getLeagues(userId, season)).filter(l => LIVE_STATUSES.has(l.status));
   return { ok: true, userId, displayName, season, leagues };

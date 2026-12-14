@@ -3,6 +3,7 @@ import type { LuckSort, LuckTeam } from '@/lib/betting/luckSort';
 import type { ScheduleSwapResponse } from '@/lib/betting/scheduleSwap';
 import type { PlayoffsBody } from '@/lib/betting/playoffOdds';
 import type { LuckOverview, PlayoffsOverview } from '@/lib/betting/userOverviewMath';
+import type { WeekOverview } from '@/lib/betting/weekOverview';
 
 /**
  * The bot's client for `/api/bot/*`.
@@ -391,6 +392,24 @@ export function fetchPlayoffsOverviewImage(who: OverviewWho): Promise<SiteResult
 /** The all-leagues /luck card. */
 export function fetchLuckOverviewImage(who: OverviewWho): Promise<SiteResult<Buffer>> {
   return fetchPng('/api/bot/luck/user/image', new URLSearchParams(overviewParams(who)));
+}
+
+function weekParams(who: OverviewWho, week: number | null): URLSearchParams {
+  const params = new URLSearchParams(overviewParams(who));
+  if (week) params.set('week', String(week));
+  return params;
+}
+
+/** One manager's week across every league, from the This Week page's model. */
+export function fetchWeek(who: OverviewWho, week: number | null): Promise<SiteResult<WeekOverview>> {
+  return call<WeekOverview>(`/api/bot/week?${weekParams(who, week)}`);
+}
+
+/** The /week cards: the matchups, or the rooting interest. */
+export function fetchWeekImage(who: OverviewWho, week: number | null, view: 'week' | 'rooting'): Promise<SiteResult<Buffer>> {
+  const params = weekParams(who, week);
+  params.set('view', view);
+  return fetchPng('/api/bot/week/image', params);
 }
 
 /** The playoff odds card. */

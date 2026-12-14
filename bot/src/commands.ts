@@ -44,6 +44,8 @@ import {
   fetchPlayoffsImage,
   fetchPlayoffsOverview,
   fetchPlayoffsOverviewImage,
+  fetchWeek,
+  fetchWeekImage,
   type OverviewWho,
   fetchScheduleImage,
   fetchScheduleSwap,
@@ -58,6 +60,7 @@ import { luckButtons, luckImageEmbed, parseLuckButtonId, renderLuckText } from '
 import { marketsImageEmbed, marketsImageName, renderMarketsEmbed } from './marketsView';
 import { playoffsImageEmbed, renderPlayoffsText } from './playoffsView';
 import { overviewImageEmbed, renderLuckOverview, renderPlayoffsOverview } from './overviewView';
+import { renderWeekText, weekImageEmbeds } from './weekView';
 import { renderSchedulePercentileText, renderScheduleText, scheduleImageEmbed } from './scheduleView';
 import {
   matchupButtonId,
@@ -183,6 +186,14 @@ export const commandDefinitions = [
       o.setName('player').setDescription('With all_leagues: a Sleeper username'),
     )
     .addUserOption(o => o.setName('user').setDescription('With all_leagues: a linked Discord user')),
+  new SlashCommandBuilder()
+    .setName('week')
+    .setDescription('This week across all your leagues — every matchup, the totals, who to root for')
+    .addStringOption(o => o.setName('player').setDescription('A Sleeper username. Defaults to you.'))
+    .addUserOption(o => o.setName('user').setDescription('Or a linked Discord user'))
+    .addIntegerOption(o =>
+      o.setName('week').setDescription('Defaults to the current week').setMinValue(1).setMaxValue(18),
+    ),
   new SlashCommandBuilder()
     .setName('schedules')
     .setDescription('Schedule swap — everyone’s record with everyone else’s schedule')
@@ -949,6 +960,48 @@ async function handlePlayoffsOverview(i: ChatInputCommandInteraction, target: { 
   await i.editReply({ embeds: renderPlayoffsOverview(res.data), allowedMentions: { parse: [] } });
 }
 
+/**
+ * /week — the This Week page in Discord: every matchup a manager has across their leagues, the
+ * page's header figures as totals, and who to root for. Two cards, or the same numbers as text if
+ * either cannot be drawn. Defaults to the person who ran it, through their linked account.
+ */
+async function handleWeek(i: ChatInputCommandInteraction): Promise<void> {
+  const player = i.options.getString('player')?.trim() || null;
+  const user = i.options.getUser('user');
+  const week = i.options.getInteger('week');
+  const target: { who: OverviewWho; label: string } = player
+    ? { who: { username: player }, label: `**${player}**` }
+    : user
+      ? { who: { discordUserId: user.id }, label: `<@${user.id}>` }
+      : { who: { discordUserId: i.user.id }, label: 'You' };
+
+  const res = await fetchWeek(target.who, week);
+  if (!res.ok) {
+    await i.editReply({ content: overviewError(res.error, target.label, 'week').replace('all_leagues:true ', ''), allowedMentions: { parse: [] } });
+    return;
+  }
+  if (res.data.matchups.length + res.data.eliminations.length === 0) {
+    await i.editReply({ content: `No matchups in week ${res.data.week}.`, allowedMentions: { parse: [] } });
+    return;
+  }
+
+  const [card, rooting] = await Promise.all([
+    fetchWeekImage(target.who, week, 'week'),
+    fetchWeekImage(target.who, week, 'rooting'),
+  ]);
+  if (card.ok && rooting.ok) {
+    const files = { week: 'week.png', rooting: 'rooting.png' };
+    await i.editReply({
+      embeds: weekImageEmbeds(res.data, files),
+      files: [new AttachmentBuilder(card.data, { name: files.week }), new AttachmentBuilder(rooting.data, { name: files.rooting })],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  console.error('[bot] week image failed:', card.ok ? '' : card.error, rooting.ok ? '' : rooting.error);
+  await i.editReply({ embeds: renderWeekText(res.data), allowedMentions: { parse: [] } });
+}
+
 async function handleLuck(i: ChatInputCommandInteraction): Promise<void> {
   const overview = overviewWho(i);
   if (overview) return handleLuckOverview(i, overview);
@@ -1477,6 +1530,7 @@ export async function handleInteraction(i: ChatInputCommandInteraction): Promise
       case 'luck': return await handleLuck(i);
       case 'schedules': return await handleSchedules(i);
       case 'playoffs': return await handlePlayoffs(i);
+      case 'week': return await handleWeek(i);
       case 'matchup': return await handleMatchup(i);
       case 'openbets': return await handleOpenBets(i);
       case 'bethistory': return await handleBetHistory(i);

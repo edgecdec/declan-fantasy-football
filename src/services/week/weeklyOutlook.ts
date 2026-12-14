@@ -296,6 +296,11 @@ export async function buildWeeklyOutlook(
   userId: string,
   season: string,
   week: number,
+  /**
+   * The scoreboard, when the caller already has it. The bot's /week runs this on the server, where
+   * the relative `/api/betting/nfl-games` URL below means nothing; it passes the route's answer in.
+   */
+  options: { games?: NflGamesResponse | null } = {},
 ): Promise<WeeklyOutlook> {
   const leagues = await SleeperService.getLeagues(userId, season);
 
@@ -310,9 +315,11 @@ export async function buildWeeklyOutlook(
    * live win probabilities all through week 2. Same failure as the ESPN calendar lag fixed in
    * the betting pricing path — this call site was simply missed.
    */
-  const games = await fetch(`/api/betting/nfl-games?season=${season}&week=${week}`)
-    .then(r => r.json() as Promise<NflGamesResponse>)
-    .catch(() => null);
+  const games = 'games' in options
+    ? options.games ?? null
+    : await fetch(`/api/betting/nfl-games?season=${season}&week=${week}`)
+      .then(r => r.json() as Promise<NflGamesResponse>)
+      .catch(() => null);
 
   const matchups: LeagueWeekOutlook[] = [];
   const skipped: WeeklyOutlook['skipped'] = [];
