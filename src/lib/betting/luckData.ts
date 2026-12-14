@@ -38,6 +38,7 @@ export async function loadLuck(leagueId: string | null | undefined): Promise<Luc
         // Ordered by expected wins, the default view (see luckSort.ts for why).
         teams: sortLuckTeams(
           analysis.standings.map(t => ({
+            rosterId: t.rosterId,
             name: t.name,
             teamName: t.teamName ?? null,
             actualWins: t.actualWins,

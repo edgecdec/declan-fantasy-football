@@ -5,6 +5,8 @@
  * Imports nothing, because the bot loads it at runtime: anything it pulled in would ship to the bot.
  */
 export type LuckTeam = {
+  /** Sleeper's roster id, for finding one manager's row (the cross-league /luck). */
+  rosterId?: number;
   name: string;
   teamName: string | null;
   actualWins: number;

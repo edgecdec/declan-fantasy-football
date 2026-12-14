@@ -38,8 +38,11 @@ import {
   fetchLuckImage,
   fetchMarketsImage,
   fetchMatchupImage,
+  fetchLuckOverview,
   fetchPlayoffs,
   fetchPlayoffsImage,
+  fetchPlayoffsOverview,
+  type OverviewWho,
   fetchScheduleImage,
   fetchScheduleSwap,
   fetchMe,
@@ -52,6 +55,7 @@ import { americanOdds, money, pad, padLeft, percent } from './format';
 import { luckButtons, luckImageEmbed, parseLuckButtonId, renderLuckText } from './luckView';
 import { marketsImageEmbed, marketsImageName, renderMarketsEmbed } from './marketsView';
 import { playoffsImageEmbed, renderPlayoffsText } from './playoffsView';
+import { renderLuckOverview, renderPlayoffsOverview } from './overviewView';
 import { renderSchedulePercentileText, renderScheduleText, scheduleImageEmbed } from './scheduleView';
 import {
   matchupButtonId,
@@ -156,13 +160,27 @@ export const commandDefinitions = [
     .setDescription('Expected wins vs actual wins — who has been lucky')
     .addStringOption(o =>
       o.setName('league').setDescription('Any Sleeper league id; defaults to this channel’s'),
-    ),
+    )
+    .addBooleanOption(o =>
+      o.setName('all_leagues').setDescription('Every league of one manager, totalled — you, unless player or user is set'),
+    )
+    .addStringOption(o =>
+      o.setName('player').setDescription('With all_leagues: a Sleeper username'),
+    )
+    .addUserOption(o => o.setName('user').setDescription('With all_leagues: a linked Discord user')),
   new SlashCommandBuilder()
     .setName('playoffs')
     .setDescription('Playoff odds — every team’s chance of the playoffs, a bye, the semis, the final, the title')
     .addStringOption(o =>
       o.setName('league').setDescription('Any Sleeper league id; defaults to this channel’s'),
-    ),
+    )
+    .addBooleanOption(o =>
+      o.setName('all_leagues').setDescription('Every league of one manager, totalled — you, unless player or user is set'),
+    )
+    .addStringOption(o =>
+      o.setName('player').setDescription('With all_leagues: a Sleeper username'),
+    )
+    .addUserOption(o => o.setName('user').setDescription('With all_leagues: a linked Discord user')),
   new SlashCommandBuilder()
     .setName('schedules')
     .setDescription('Schedule swap — everyone’s record with everyone else’s schedule')
@@ -866,7 +884,51 @@ export async function handlePageButton(i: ButtonInteraction): Promise<void> {
  * schedule-and-scores arithmetic, so there is nothing to protect and real use for pointing it at a
  * league the bot knows nothing about.
  */
+/**
+ * Whose leagues for `all_leagues`, or null when the option is off. `player` or `user` alone also
+ * turns it on, since neither means anything to the single-league view.
+ */
+function overviewWho(i: ChatInputCommandInteraction): { who: OverviewWho; label: string } | null {
+  const player = i.options.getString('player')?.trim() || null;
+  const user = i.options.getUser('user');
+  const all = i.options.getBoolean('all_leagues') ?? false;
+  if (player) return { who: { username: player }, label: `**${player}**` };
+  if (user) return { who: { discordUserId: user.id }, label: `<@${user.id}>` };
+  if (all) return { who: { discordUserId: i.user.id }, label: 'You' };
+  return null;
+}
+
+/** The site's 404 for an unlinked Discord user, as something the person can act on. */
+function overviewError(error: string, label: string, command: string): string {
+  if (error === 'not_linked') {
+    return label === 'You'
+      ? `You are not linked to a Sleeper account, so pass one: \`/${command} all_leagues:true player:<sleeper name>\``
+      : `${label} is not linked to a Sleeper account — try their Sleeper name with \`player:\`.`;
+  }
+  return `Could not total those leagues: ${error}`;
+}
+
+async function handleLuckOverview(i: ChatInputCommandInteraction, target: { who: OverviewWho; label: string }): Promise<void> {
+  const res = await fetchLuckOverview(target.who);
+  if (!res.ok) {
+    await i.editReply({ content: overviewError(res.error, target.label, 'luck'), allowedMentions: { parse: [] } });
+    return;
+  }
+  await i.editReply({ embeds: renderLuckOverview(res.data), allowedMentions: { parse: [] } });
+}
+
+async function handlePlayoffsOverview(i: ChatInputCommandInteraction, target: { who: OverviewWho; label: string }): Promise<void> {
+  const res = await fetchPlayoffsOverview(target.who);
+  if (!res.ok) {
+    await i.editReply({ content: overviewError(res.error, target.label, 'playoffs'), allowedMentions: { parse: [] } });
+    return;
+  }
+  await i.editReply({ embeds: renderPlayoffsOverview(res.data), allowedMentions: { parse: [] } });
+}
+
 async function handleLuck(i: ChatInputCommandInteraction): Promise<void> {
+  const overview = overviewWho(i);
+  if (overview) return handleLuckOverview(i, overview);
   const explicit = i.options.getString('league')?.trim();
   let leagueId = explicit ?? null;
 
@@ -991,6 +1053,8 @@ async function handleSchedules(i: ChatInputCommandInteraction): Promise<void> {
  * the same numbers stand in as a text table.
  */
 async function handlePlayoffs(i: ChatInputCommandInteraction): Promise<void> {
+  const overview = overviewWho(i);
+  if (overview) return handlePlayoffsOverview(i, overview);
   let leagueId = i.options.getString('league')?.trim() || null;
   if (!leagueId) {
     const resolved = resolveLeagues(i.guildId!, i.channelId, null);

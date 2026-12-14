@@ -2,6 +2,7 @@ import type { BotMarket, BotMarketsResponse } from '@/lib/betting/botMarkets';
 import type { LuckSort, LuckTeam } from '@/lib/betting/luckSort';
 import type { ScheduleSwapResponse } from '@/lib/betting/scheduleSwap';
 import type { PlayoffsBody } from '@/lib/betting/playoffOdds';
+import type { LuckOverview, PlayoffsOverview } from '@/lib/betting/userOverviewMath';
 
 /**
  * The bot's client for `/api/bot/*`.
@@ -361,6 +362,25 @@ export function fetchScheduleImage(leagueId: string, season?: string | null): Pr
 /** Playoff odds for any Sleeper league (the site's type — see playoffOdds.ts). */
 export function fetchPlayoffs(leagueId: string): Promise<SiteResult<PlayoffsBody>> {
   return call<PlayoffsBody>(`/api/bot/playoffs?leagueId=${encodeURIComponent(leagueId)}`);
+}
+
+/** Whose leagues, for the all-leagues /playoffs and /luck: a Sleeper username or a linked Discord user. */
+export type OverviewWho = { username: string } | { discordUserId: string };
+
+function overviewParams(who: OverviewWho): string {
+  return 'username' in who
+    ? `username=${encodeURIComponent(who.username)}`
+    : `discordUserId=${encodeURIComponent(who.discordUserId)}`;
+}
+
+/** One manager's playoff odds summed across every league they are in. */
+export function fetchPlayoffsOverview(who: OverviewWho): Promise<SiteResult<PlayoffsOverview>> {
+  return call<PlayoffsOverview>(`/api/bot/playoffs/user?${overviewParams(who)}`);
+}
+
+/** One manager's luck summed across every league they are in. */
+export function fetchLuckOverview(who: OverviewWho): Promise<SiteResult<LuckOverview>> {
+  return call<LuckOverview>(`/api/bot/luck/user?${overviewParams(who)}`);
 }
 
 /** The playoff odds card. */

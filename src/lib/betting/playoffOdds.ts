@@ -31,6 +31,20 @@ export type PlayoffTeam = {
 /** `bye` implies a playoff place; `in` is a place without a provable bye. */
 export type PlayoffStatus = 'bye' | 'in' | 'out';
 
+/**
+ * One roster's chance of reaching each stage, on the same four rungs whatever the bracket looks like:
+ * in the playoffs, alive in the semifinal (the last four), alive in the final, champion.
+ *
+ * The rounds before the semis (a quarterfinal, a bye) differ between a 4-, 6- and 8-team field, so
+ * they are left off: these four are the stages every bracket shares, which is what lets one manager's
+ * leagues be added up. With a field of four the semis are the first round, so `semis` equals
+ * `playoffs`; with a field of two there are no semis and the same holds.
+ *
+ * Every roster in the league has a row, eliminated or not, so the mean of a column over the league is
+ * what an average team expects: the field size over the league size for `playoffs`, 1/n for `title`.
+ */
+export type LadderRow = { rosterId: number; playoffs: number; semis: number; final: number; title: number };
+
 export type PlayoffsResponse = {
   /** Before the playoffs: odds of getting in. (Once they start, see BracketResponse.) */
   phase: 'regular';
@@ -49,6 +63,8 @@ export type PlayoffsResponse = {
   boundsApply: boolean;
   /** Teams, best playoff chance first. */
   teams: PlayoffTeam[];
+  /** Every roster's four-rung ladder, for adding leagues together (see LadderRow). */
+  ladder?: LadderRow[];
 };
 
 type BoundsTeam = { rosterId: number; wins: number; ties: number; gamesLeft: number };
@@ -155,6 +171,8 @@ export type BracketResponse = {
   teams: BracketTeam[];
   /** Decided winners-bracket matches, earliest first. */
   results: { round: number; label: string; winner: string; loser: string; winnerPoints: number | null; loserPoints: number | null }[];
+  /** Every roster's four-rung ladder, eliminated teams included (see LadderRow). */
+  ladder?: LadderRow[];
 };
 
 export type PlayoffsBody = PlayoffsResponse | BracketResponse;

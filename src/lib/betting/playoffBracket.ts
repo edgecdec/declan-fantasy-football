@@ -1,4 +1,5 @@
 import { TEAM_WEEK_SD, makeRng } from '@/lib/betting/seasonSim';
+import type { LadderRow } from '@/lib/betting/playoffOdds';
 
 /**
  * Live playoff odds: the rest of a league's real winners bracket, played out from where it stands.
@@ -244,4 +245,34 @@ export function decidedResults(
     .filter(m => m.w !== null && m.w !== undefined && m.l !== null && m.l !== undefined)
     .sort((a, b) => a.r - b.r || a.m - b.m)
     .map(m => ({ round: m.r, winner: m.w!, loser: m.l!, winnerPoints: sum(m.w!, m.r), loserPoints: sum(m.l!, m.r) }));
+}
+
+/**
+ * The four-rung ladder (see LadderRow) from per-round reach, where `reach[r - 1]` is P(alive at the
+ * start of round r). The semis are round `rounds - 1` and the final round `rounds`; a bracket too
+ * small to have one of them falls back to `playoffs`, since reaching it is the same event.
+ *
+ * Works for both phases: the regular-season sim's `roundProbs` and the live bracket's `reach` share
+ * this indexing.
+ */
+export function ladderFromReach(rosterId: number, playoffs: number, reach: number[], rounds: number, title: number): LadderRow {
+  const at = (r: number) => (r >= 1 ? reach[r - 1] ?? 0 : playoffs);
+  return { rosterId, playoffs, semis: at(rounds - 1), final: at(rounds), title };
+}
+
+/**
+ * The ladder once the bracket is decided, read straight off it: in the playoffs if the bracket
+ * names the team, at a round if it played in one, champion if it won the last. Rosters the bracket
+ * never names get zeros, so the league average still works out to slots over teams.
+ */
+export function finishedLadder(bracket: BracketMatch[], rosterIds: number[]): LadderRow[] {
+  const path = winnersPath(bracket);
+  const { rounds, champion } = bracketState(path);
+  const field = new Set<number>();
+  for (const m of path) for (const t of [m.t1, m.t2, m.w, m.l]) if (t !== null && t !== undefined) field.add(t);
+  return rosterIds.map(id => {
+    const reach = Array.from({ length: rounds }, (_, i) =>
+      path.some(m => m.r === i + 1 && (m.t1 === id || m.t2 === id)) ? 1 : 0);
+    return ladderFromReach(id, field.has(id) ? 1 : 0, reach, rounds, champion === id ? 1 : 0);
+  });
 }

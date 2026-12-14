@@ -1,9 +1,9 @@
 import { GET as nflGames, type NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import {
-  bracketState, decidedResults, roundLengthText, roundName, roundWeeks, simulateBracketLive, winnersPath,
+  bracketState, decidedResults, finishedLadder, ladderFromReach, roundLengthText, roundName, roundWeeks, simulateBracketLive, winnersPath,
   type BracketMatch, type LiveWeekScore,
 } from '@/lib/betting/playoffBracket';
-import { playoffStatus, type BracketResponse, type PlayoffsBody } from '@/lib/betting/playoffOdds';
+import { playoffStatus, type BracketResponse, type LadderRow, type PlayoffsBody } from '@/lib/betting/playoffOdds';
 import { bracketByes, bracketRounds, effectiveWeekMean, simulateSeason } from '@/lib/betting/seasonSim';
 import { loadSeasonState, type LiveWeek } from '@/lib/betting/seasonState';
 import { buildMatchupMarkets } from '@/services/betting/matchupMarkets';
@@ -30,9 +30,12 @@ export const PLAYOFF_SIMS = 20_000;
 /** The season-odds seed, so the two are as comparable as two different live-week models can be. */
 const SEED = 20260904;
 
+/** A league whose bracket is decided: the refusal still carries how far every roster got. */
+export type FinishedPlayoffs = { league: { leagueId: string; name: string; season: string }; ladder: LadderRow[] };
+
 export type PlayoffsLoad =
   | { status: 200; body: PlayoffsBody }
-  | { status: 400 | 404 | 409 | 422 | 502; body: { ok: false; error: string } };
+  | { status: 400 | 404 | 409 | 422 | 502; body: { ok: false; error: string; finished?: FinishedPlayoffs } };
 
 const SLEEPER_BASE = 'https://api.sleeper.app/v1';
 
@@ -166,6 +169,11 @@ async function computePlayoffs(leagueId: string): Promise<PlayoffsLoad> {
     };
   }).sort((a, b) => b.playoffProb - a.playoffProb || b.titleProb - a.titleProb || b.projectedWins - a.projectedWins);
 
+  const ladder = st.teams.map(t => {
+    const r = results.find(x => x.rosterId === t.rosterId)!;
+    return ladderFromReach(t.rosterId, r.playoffProb, r.roundProbs ?? [], rounds, r.titleProb);
+  });
+
   return {
     status: 200,
     body: {
@@ -182,6 +190,7 @@ async function computePlayoffs(leagueId: string): Promise<PlayoffsLoad> {
       divisions: Boolean(st.divisions),
       boundsApply,
       teams,
+      ladder,
     },
   };
 }
@@ -210,7 +219,13 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
   const { rounds, currentRound, champion } = bracketState(bracket);
   if (champion !== null || league.status === 'complete') {
     const who = champion !== null ? name.get(champion) ?? `Roster ${champion}` : null;
-    return { status: 409, body: { ok: false, error: postseasonOverMessage(who) } };
+    const finished = champion !== null
+      ? {
+        league: { leagueId, name: league.name ?? 'League', season: league.season },
+        ladder: finishedLadder(bracket, st.teams.map(t => t.rosterId)),
+      }
+      : undefined;
+    return { status: 409, body: { ok: false, error: postseasonOverMessage(who), ...(finished ? { finished } : {}) } };
   }
 
   const roundType = league.settings.playoff_round_type ?? 0;
@@ -296,6 +311,14 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
     })
     .sort((a, b) => b.title - a.title || a.seed - b.seed);
 
+  // Every roster, eliminated ones as zeros, so a column's league mean is slots over teams.
+  const ladder = st.teams.map(t => {
+    const s = sim.teams.find(x => x.rosterId === t.rosterId);
+    return s
+      ? ladderFromReach(t.rosterId, 1, s.reach, sim.rounds, s.title)
+      : { rosterId: t.rosterId, playoffs: 0, semis: 0, final: 0, title: 0 };
+  });
+
   const body: BracketResponse = {
     phase: 'bracket',
     league: { leagueId, name: league.name ?? 'League', season: league.season },
@@ -316,6 +339,7 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
       winnerPoints: r.winnerPoints,
       loserPoints: r.loserPoints,
     })),
+    ladder,
   };
   return { status: 200, body };
 }
