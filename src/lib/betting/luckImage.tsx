@@ -41,7 +41,7 @@ export function signedLuck(n: number): string {
 
 const wins = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-function LuckBar({ luck, scale }: { luck: number; scale: number }) {
+export function LuckBar({ luck, scale }: { luck: number; scale: number }) {
   const half = COL.bar / 2;
   const len = Math.max(2, Math.round((Math.min(Math.abs(luck), scale) / scale) * (half - 14)));
   const colour = luck >= 0 ? C.good : C.bad;

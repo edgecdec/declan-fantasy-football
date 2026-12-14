@@ -383,6 +383,16 @@ export function fetchLuckOverview(who: OverviewWho): Promise<SiteResult<LuckOver
   return call<LuckOverview>(`/api/bot/luck/user?${overviewParams(who)}`);
 }
 
+/** The all-leagues /playoffs card. Same computation as the JSON, cached briefly on the site. */
+export function fetchPlayoffsOverviewImage(who: OverviewWho): Promise<SiteResult<Buffer>> {
+  return fetchPng('/api/bot/playoffs/user/image', new URLSearchParams(overviewParams(who)));
+}
+
+/** The all-leagues /luck card. */
+export function fetchLuckOverviewImage(who: OverviewWho): Promise<SiteResult<Buffer>> {
+  return fetchPng('/api/bot/luck/user/image', new URLSearchParams(overviewParams(who)));
+}
+
 /** The playoff odds card. */
 export function fetchPlayoffsImage(leagueId: string): Promise<SiteResult<Buffer>> {
   return fetchPng('/api/bot/playoffs/image', new URLSearchParams({ leagueId }));

@@ -39,9 +39,11 @@ import {
   fetchMarketsImage,
   fetchMatchupImage,
   fetchLuckOverview,
+  fetchLuckOverviewImage,
   fetchPlayoffs,
   fetchPlayoffsImage,
   fetchPlayoffsOverview,
+  fetchPlayoffsOverviewImage,
   type OverviewWho,
   fetchScheduleImage,
   fetchScheduleSwap,
@@ -55,7 +57,7 @@ import { americanOdds, money, pad, padLeft, percent } from './format';
 import { luckButtons, luckImageEmbed, parseLuckButtonId, renderLuckText } from './luckView';
 import { marketsImageEmbed, marketsImageName, renderMarketsEmbed } from './marketsView';
 import { playoffsImageEmbed, renderPlayoffsText } from './playoffsView';
-import { renderLuckOverview, renderPlayoffsOverview } from './overviewView';
+import { overviewImageEmbed, renderLuckOverview, renderPlayoffsOverview } from './overviewView';
 import { renderSchedulePercentileText, renderScheduleText, scheduleImageEmbed } from './scheduleView';
 import {
   matchupButtonId,
@@ -914,6 +916,17 @@ async function handleLuckOverview(i: ChatInputCommandInteraction, target: { who:
     await i.editReply({ content: overviewError(res.error, target.label, 'luck'), allowedMentions: { parse: [] } });
     return;
   }
+  // The card first, like the single-league /luck; the same numbers as text if it cannot be drawn.
+  const image = res.data.leagues.length ? await fetchLuckOverviewImage(target.who) : null;
+  if (image?.ok) {
+    await i.editReply({
+      embeds: [overviewImageEmbed(res.data, 'luck', 'luck-all.png')],
+      files: [new AttachmentBuilder(image.data, { name: 'luck-all.png' })],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  if (image) console.error('[bot] luck overview image failed:', image.error);
   await i.editReply({ embeds: renderLuckOverview(res.data), allowedMentions: { parse: [] } });
 }
 
@@ -923,6 +936,16 @@ async function handlePlayoffsOverview(i: ChatInputCommandInteraction, target: { 
     await i.editReply({ content: overviewError(res.error, target.label, 'playoffs'), allowedMentions: { parse: [] } });
     return;
   }
+  const image = res.data.leagues.length ? await fetchPlayoffsOverviewImage(target.who) : null;
+  if (image?.ok) {
+    await i.editReply({
+      embeds: [overviewImageEmbed(res.data, 'playoffs', 'playoffs-all.png')],
+      files: [new AttachmentBuilder(image.data, { name: 'playoffs-all.png' })],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  if (image) console.error('[bot] playoffs overview image failed:', image.error);
   await i.editReply({ embeds: renderPlayoffsOverview(res.data), allowedMentions: { parse: [] } });
 }
 

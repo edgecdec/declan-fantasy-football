@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { finishedLadder, ladderFromReach, simulateBracketLive, type BracketMatch } from '@/lib/betting/playoffBracket';
-import { addStages, emptyStages, leagueAverage, type LuckOverview, type PlayoffsOverview } from '@/lib/betting/userOverviewMath';
-import { renderLuckOverview, renderPlayoffsOverview, stageCell } from '../bot/src/overviewView';
+import { addStages, emptyStages, leagueAverage, stageCell, type LuckOverview, type PlayoffsOverview } from '@/lib/betting/userOverviewMath';
+import { renderLuckOverview, renderPlayoffsOverview } from '../bot/src/overviewView';
 
 /**
  * The all-leagues /playoffs and /luck: the four-rung ladder that lets brackets of different shapes
@@ -129,4 +129,52 @@ test('the luck overview totals luck and skill separately', () => {
   assert.match(summary.description!, /luck\s+\+0\.4/);
   assert.match(summary.description!, /skill -0\.9/);
   assert.match(summary.description!, /vs average\s+-0\.5/);
+});
+
+/** Width and height from a PNG's IHDR chunk, after asserting it is a PNG at all. */
+async function png(res: Response, file: string): Promise<{ w: number; h: number; bytes: number }> {
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  const buf = Buffer.from(await res.arrayBuffer());
+  assert.deepEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'PNG signature');
+  // Set OVERVIEW_PNG_DIR to look at the cards.
+  if (process.env.OVERVIEW_PNG_DIR) (await import('node:fs')).writeFileSync(`${process.env.OVERVIEW_PNG_DIR}/${file}`, buf);
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20), bytes: buf.length };
+}
+
+const many: PlayoffsOverview = {
+  ...playoffs,
+  leagues: [
+    ...playoffs.leagues,
+    { leagueId: 'd', name: 'Forever League', rosterId: 1, teamCount: 12, playoffTeams: 6, phase: 'bracket', alive: false,
+      me: { playoffs: 1, semis: 1, final: 0, title: 0 }, avg: { playoffs: 0.5, semis: 0.333, final: 0.167, title: 0.083 } },
+    { leagueId: 'e', name: 'LAST SECOND AMZN', rosterId: 3, teamCount: 10, playoffTeams: 6, phase: 'regular', record: '7-6', status: null,
+      me: { playoffs: 0.94, semis: 0.41, final: 0.19, title: 0.09 }, avg: { playoffs: 0.6, semis: 0.4, final: 0.2, title: 0.1 } },
+    { leagueId: 'f', name: 'Last Year Champs League', rosterId: 3, teamCount: 10, playoffTeams: 4, phase: 'final',
+      me: { playoffs: 1, semis: 1, final: 1, title: 1 }, avg: { playoffs: 0.4, semis: 0.4, final: 0.2, title: 0.1 } },
+  ],
+};
+
+test('the overview cards render: a PNG as tall as the layout says', async () => {
+  const { renderPlayoffsOverviewImage, playoffsOverviewImageHeight, renderLuckOverviewImage, luckOverviewImageHeight } =
+    await import('@/lib/betting/overviewImage');
+  const p = await png(renderPlayoffsOverviewImage(many), 'playoffs-all.png');
+  assert.equal(p.w, 760);
+  assert.equal(p.h, playoffsOverviewImageHeight(many.leagues.length));
+  assert.ok(p.bytes > 20_000, `a ${p.bytes}-byte PNG is too small to have drawn the rows`);
+
+  const luck: LuckOverview = {
+    user: { userId: 'u', displayName: 'edgecdec' },
+    season: '2026',
+    leagues: [
+      { leagueId: 'a', name: 'Graham’s Football Fantasy', rosterId: 9, teamCount: 10, weeksCounted: 13, actualWins: 9, expectedWins: 7.42, avgWins: 6.5, luck: 1.58, xwRank: 2 },
+      { leagueId: 'c', name: 'Amazon Superflex Redraft', rosterId: 4, teamCount: 12, weeksCounted: 13, actualWins: 18, expectedWins: 17.6, avgWins: 13, luck: 0.4, xwRank: 1 },
+      { leagueId: 'b', name: 'BBB Dynasty: 12 Team | $350 .5PPR', rosterId: 11, teamCount: 12, weeksCounted: 13, actualWins: 10, expectedWins: 12.3, avgWins: 13, luck: -2.3, xwRank: 9 },
+    ],
+    skipped: [{ leagueId: 'g', name: 'Guillotine League', reason: 'no head-to-head wins' }],
+    totals: { actualWins: 37, expectedWins: 37.32, avgWins: 32.5, luck: -0.32 },
+  };
+  const l = await png(renderLuckOverviewImage(luck), 'luck-all.png');
+  assert.equal(l.w, 760);
+  assert.equal(l.h, luckOverviewImageHeight(3));
+  assert.ok(l.bytes > 20_000);
 });

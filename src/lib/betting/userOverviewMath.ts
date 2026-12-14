@@ -1,7 +1,10 @@
+import { pctText } from '@/lib/betting/playoffOdds';
+
 /**
  * The cross-league /playoffs and /luck: response shapes and the arithmetic on them.
  *
- * Imports nothing, because the bot loads it at runtime for its text tables.
+ * Imports only playoffOdds (itself import-free), because the bot loads this at runtime for its
+ * text tables.
  */
 
 /** The four rungs every bracket shares (see LadderRow in playoffOdds.ts). */
@@ -79,3 +82,22 @@ export type LuckOverview = {
   skipped: OverviewSkip[];
   totals: { actualWins: number; expectedWins: number; avgWins: number; luck: number };
 };
+
+/**
+ * Whether a league's chance at one rung is a fact rather than a simulation: a decided bracket, a
+ * team already in a bracket under way (or knocked out of it), or a clinch or elimination proven
+ * from wins. Only then may a card print 0 or 100; otherwise an extreme stays `<1` / `>99`.
+ */
+export function stageProven(l: PlayoffsOverviewLeague, key: keyof Stages): 'yes' | 'no' | null {
+  const p = l.me[key];
+  const decided = l.phase === 'final' || (l.phase === 'bracket' && (key === 'playoffs' || l.alive === false));
+  if (decided && (p >= 1 || p <= 0)) return p >= 1 ? 'yes' : 'no';
+  if (l.phase === 'regular' && l.status === 'out') return 'no';
+  if (l.phase === 'regular' && key === 'playoffs' && (l.status === 'in' || l.status === 'bye')) return 'yes';
+  return null;
+}
+
+/** A league's chance at one rung in whole percent, as both the card and the text table print it. */
+export function stageCell(l: PlayoffsOverviewLeague, key: keyof Stages): string {
+  return pctText(l.me[key], stageProven(l, key));
+}

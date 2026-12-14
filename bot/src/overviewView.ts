@@ -1,7 +1,6 @@
 import type { APIEmbed } from 'discord.js';
-import { pctText } from '@/lib/betting/playoffOdds';
 import {
-  STAGE_KEYS, type LuckOverview, type PlayoffsOverview, type PlayoffsOverviewLeague, type Stages,
+  STAGE_KEYS, stageCell, type LuckOverview, type PlayoffsOverview, type PlayoffsOverviewLeague, type Stages,
 } from '@/lib/betting/userOverviewMath';
 import { pad, padLeft } from './format';
 
@@ -24,26 +23,27 @@ function signed(n: number, digits: number): string {
   return n > 0 && Number(v) !== 0 ? `+${v}` : Number(v) === 0 ? (0).toFixed(digits) : v;
 }
 
-/**
- * A league's chance at one rung, in whole percent. A 0 or 100 is printed as one only when it is a
- * fact: a decided bracket, a team already in a bracket under way, or a clinch/elimination proven
- * from wins. Otherwise a simulated extreme stays `<1` / `>99`, as on the single-league card.
- */
-export function stageCell(l: PlayoffsOverviewLeague, key: keyof Stages): string {
-  const p = l.me[key];
-  if (l.phase === 'final' || (l.phase === 'bracket' && (key === 'playoffs' || l.alive === false))) {
-    return p >= 1 ? '100' : p <= 0 ? '0' : pctText(p);
-  }
-  if (l.phase === 'regular' && l.status === 'out') return '0';
-  if (l.phase === 'regular' && key === 'playoffs' && (l.status === 'in' || l.status === 'bye')) return '100';
-  return pctText(p);
-}
-
 /** After a league's name: playoffs under way, finished, or a proven regular-season mark. */
 function mark(l: PlayoffsOverviewLeague): string {
   if (l.phase === 'final') return '=';
   if (l.phase === 'bracket') return l.alive ? '*' : 'x';
   return l.status === 'out' ? 'x' : l.status === 'bye' ? '^' : l.status === 'in' ? '+' : '';
+}
+
+/**
+ * The frame for either card (overviewImage.tsx on the site), which carries its own header and
+ * tiles. Skipped leagues go in the description, since the card only counts them.
+ */
+export function overviewImageEmbed(data: PlayoffsOverview | LuckOverview, kind: 'playoffs' | 'luck', fileName: string): APIEmbed {
+  const n = data.leagues.length;
+  const embed: APIEmbed = {
+    title: `${data.user.displayName} — ${kind} across ${n} league${n === 1 ? '' : 's'}, ${data.season}`,
+    color: COLOR,
+    image: { url: `attachment://${fileName}` },
+  };
+  const skipped = skippedText(data.skipped);
+  if (skipped) embed.description = skipped;
+  return embed;
 }
 
 export function renderPlayoffsOverview(data: PlayoffsOverview): APIEmbed[] {
