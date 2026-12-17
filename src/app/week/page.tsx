@@ -219,6 +219,31 @@ function MatchupDetail({ row }: { row: LeagueWeekOutlook }) {
     { id: 'theirsName', label: row.opponent.displayName, render: r => <PlayerCell name={r.theirsName} position={r.theirsPosition} state={r.theirsState} /> },
   ];
 
+  // A phone has no room for eight columns: each slot is my player, the slot and its edge, theirs.
+  const side = (name: string | null, position: string | null, state: string, pts: number, proj: number, align: 'left' | 'right') => (
+    <Box sx={{ minWidth: 0, textAlign: align }}>
+      <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <PlayerCell name={name} position={position} state={state} />
+      </Box>
+      <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+        <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>{formatScore(pts)}</Box>
+        {' '}· {formatProjection(proj)} proj
+      </Typography>
+    </Box>
+  );
+  const mobileRow = (r: PairedSlot) => (
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', columnGap: 1, alignItems: 'center' }}>
+      {side(r.mineName, r.minePosition, r.mineState, r.minePoints, r.mineProjected, 'left')}
+      <Box sx={{ textAlign: 'center', lineHeight: 1.1 }}>
+        <PositionTag label={r.slot} size="0.72rem" />
+        <Box sx={{ fontWeight: 600, fontSize: '0.8rem', color: r.edge > 0 ? 'success.main' : r.edge < 0 ? 'error.main' : 'text.disabled' }}>
+          {formatScoreDelta(r.edge)}
+        </Box>
+      </Box>
+      {side(r.theirsName, r.theirsPosition, r.theirsState, r.theirsPoints, r.theirsProjected, 'right')}
+    </Box>
+  );
+
   return (
     <Box sx={{ py: 1 }}>
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mb: 1 }}>
@@ -234,6 +259,7 @@ function MatchupDetail({ row }: { row: LeagueWeekOutlook }) {
         defaultRowsPerPage={25}
         rowsPerPageOptions={[25]}
         noDataMessage="No lineup available."
+        mobileRow={mobileRow}
       />
     </Box>
   );
@@ -450,7 +476,8 @@ function ChoppedDetail({
   return (
     <Box sx={{
       display: 'grid',
-      gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.8fr) minmax(0, 1.2fr)' },
+      // minmax(0, …) on a phone too: a bare 1fr never shrinks below its widest table.
+      gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 0.8fr) minmax(0, 1.2fr)' },
       gap: 2,
       p: 1,
       /*
@@ -475,6 +502,7 @@ function ChoppedDetail({
               rowsPerPageOptions={[25]}
               noDataMessage="No lineup available."
               minWidth={330}
+              compactMinWidth={0}
             />
           )}
       </Box>
@@ -489,6 +517,7 @@ function ChoppedDetail({
           rowsPerPageOptions={[10, 25, 50]}
           noDataMessage="No live rosters."
           minWidth={420}
+          compactMinWidth={0}
         />
       </Box>}
     </Box>
@@ -718,7 +747,7 @@ function SpectatingTable({ leagues, week }: { leagues: IdleLeague[]; week: numbe
         if (r.load.error !== undefined) return <Box component="span" sx={{ color: 'text.disabled' }}>{r.load.error}</Box>;
         const { line, sub } = chopSummary(r.load.data);
         return (
-          <Box sx={{ textAlign: 'center', lineHeight: 1.15, minWidth: 300, maxWidth: 400, mx: 'auto' }}>
+          <Box sx={{ textAlign: 'center', lineHeight: 1.15, minWidth: { xs: 0, sm: 300 }, maxWidth: 400, mx: 'auto' }}>
             <Typography component="div" variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>{line}</Typography>
             <Typography variant="caption" color="text.secondary">{sub}</Typography>
           </Box>
@@ -763,6 +792,14 @@ function SpectatingTable({ leagues, week }: { leagues: IdleLeague[]; week: numbe
       defaultRowsPerPage={25}
       rowsPerPageOptions={[10, 25, 50]}
       noDataMessage="No guillotine leagues to watch."
+      mobileRow={r => (
+        <StackedRow
+          league={renderColumn(columns, 'leagueName', r)}
+          status={renderColumn(columns, 'status', r)}
+          board={renderColumn(columns, 'scoreboard', r)}
+          stats={r.load?.data?.bubble ? [['Gap', renderColumn(columns, 'margin', r)]] : []}
+        />
+      )}
       renderDetailPanel={r => (
         <Box sx={{ p: 1, maxWidth: 1080 }}>
           {r.load?.data
@@ -798,6 +835,45 @@ function IdleList({ idle }: { idle: IdleLeague[] }) {
         ))}
       </Box>
     </Paper>
+  );
+}
+
+/** One column's cell, for a phone row that stacks the same cells the wide table lays out in a line. */
+function renderColumn<T>(columns: Column<T>[], id: string, row: T): React.ReactNode {
+  return columns.find(c => c.id === id)?.render?.(row) ?? null;
+}
+
+/**
+ * A week row on a phone: the league and its status, the matchup underneath, then the numbers.
+ * Closeness and To play are left off: the first restates the win chance, and the second is
+ * already under the matchup bar.
+ */
+function StackedRow({ league, status, board, stats, rating }: {
+  league: React.ReactNode;
+  status: React.ReactNode;
+  board: React.ReactNode;
+  stats: [string, React.ReactNode][];
+  rating?: React.ReactNode;
+}) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0, py: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>{league}</Box>
+        <Box sx={{ flexShrink: 0 }}>{status}</Box>
+      </Box>
+      {board}
+      {(stats.length > 0 || rating) && (
+        <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 2, rowGap: 0.5, flexWrap: 'wrap' }}>
+          {stats.map(([label, value]) => (
+            <Box key={label} sx={{ lineHeight: 1.1 }}>
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10 }}>{label}</Typography>
+              {value}
+            </Box>
+          ))}
+          {rating && <Box sx={{ flex: 1, minWidth: 150 }}>{rating}</Box>}
+        </Box>
+      )}
+    </Box>
   );
 }
 
@@ -985,6 +1061,15 @@ function MatchupTable({ rows, week, chopRosters }: {
       defaultRowsPerPage={25}
       rowsPerPageOptions={[10, 25, 50]}
       noDataMessage="No matchups in the selected formats."
+      mobileRow={r => (
+        <StackedRow
+          league={renderColumn(columns, 'leagueName', r)}
+          status={renderColumn(columns, 'status', r)}
+          board={renderColumn(columns, 'scoreboard', r)}
+          stats={[['Margin', renderColumn(columns, 'margin', r)], ['Win / safe', renderColumn(columns, 'winProbability', r)]]}
+          rating={renderColumn(columns, 'rating', r)}
+        />
+      )}
       renderDetailPanel={r =>
         r.chop
           ? (
@@ -1411,7 +1496,8 @@ export default function WeekPage() {
     .map(e => ({ leagueId: e.leagueId, rosterId: e.field.find(f => f.isMe)?.rosterId ?? null }));
 
   return (
-    <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
+    // No container gutter on a phone: the layout already pads the page, and the rows need the room.
+    <Container maxWidth="xl" sx={{ mt: 4, mb: 4, px: { xs: 0, sm: 3 } }}>
       <PageHeader
         title="This Week"
         subtitle="Every matchup you have going, and who you should be rooting for."
@@ -1530,7 +1616,7 @@ export default function WeekPage() {
             />
           </Box>
 
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ mb: 2 }}>
             {/* weekRows, not shownMatchups: elimination leagues are rows in this table too, and a
                 count that excluded them disagreed with the table right below it. */}
             <Tab label={`Matchups (${weekRows.length})`} />

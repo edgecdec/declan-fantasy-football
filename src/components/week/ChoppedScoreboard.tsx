@@ -42,7 +42,8 @@ export default function ChoppedScoreboard({
   const safePct = Math.max(MIN_VISIBLE_PCT, Math.min(100 - MIN_VISIBLE_PCT, safeProbability * 100));
 
   return (
-    <Box sx={{ opacity: final ? 0.7 : 1, minWidth: 300, maxWidth: 400, mx: 'auto' }}>
+    // 300 keeps a table row's bar a readable length; a phone row is narrower than that.
+    <Box sx={{ opacity: final ? 0.7 : 1, minWidth: { xs: 0, sm: 300 }, maxWidth: 400, mx: 'auto' }}>
       <Box sx={{ textAlign: 'center', lineHeight: 1.15 }}>
         <Typography component="div" variant="body1" sx={{ fontVariantNumeric: 'tabular-nums' }}>
           {formatScore(banked)}

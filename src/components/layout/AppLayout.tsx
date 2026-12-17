@@ -23,7 +23,6 @@ import {
   Menu,
   MenuItem as MuiMenuItem,
   Chip,
-  Tooltip,
   Button
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -287,6 +286,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         component="main"
         sx={{
           flexGrow: 1,
+          // A flex item is otherwise at least as wide as its widest content, so one wide table made
+          // the whole page scroll sideways on a phone. At 0 the table scrolls in its own box.
+          minWidth: 0,
           p: 3,
           width: { md: `calc(100% - ${drawerWidth}px)` },
           minHeight: '100vh',

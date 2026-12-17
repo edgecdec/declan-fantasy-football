@@ -91,7 +91,8 @@ export default function MatchupScoreboard({
   const rightLeading = margin < 0;
 
   return (
-    <Box sx={{ opacity: final ? 0.7 : 1, minWidth: 300, maxWidth: 400, mx: 'auto' }}>
+    // 300 keeps a table row's bar a readable length; a phone row is narrower than that.
+    <Box sx={{ opacity: final ? 0.7 : 1, minWidth: { xs: 0, sm: 300 }, maxWidth: 400, mx: 'auto' }}>
       <Box
         sx={{
           display: 'grid',

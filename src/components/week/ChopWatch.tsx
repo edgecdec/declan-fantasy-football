@@ -197,6 +197,20 @@ export function ChopWatchTable({ data }: { data: ChopResponse }) {
         defaultRowsPerPage={25}
         minWidth={520}
         rowSx={t => (t.rosterId === myId ? { bgcolor: 'action.selected' } : undefined)}
+        // On a phone, the team and its tags, then its numbers on one line that wraps.
+        mobileRow={t => (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+            {columns[0].render?.(t)}
+            <Box sx={{ display: 'flex', columnGap: 1.5, rowGap: 0, flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
+              {columns.slice(1).map(c => (
+                <Typography key={c.id} variant="caption" color="text.secondary" component="span">
+                  {c.label}{' '}
+                  <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>{c.render?.(t)}</Box>
+                </Typography>
+              ))}
+            </Box>
+          </Box>
+        )}
       />
       <Typography variant="caption" color="text.secondary" component="div">
         {chopFooter(data)}

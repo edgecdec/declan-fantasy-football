@@ -16,6 +16,9 @@ import {
   Collapse,
   IconButton,
   Tooltip,
+  TextField,
+  MenuItem,
+  useMediaQuery,
   type SxProps,
   type Theme,
 } from '@mui/material';
@@ -62,27 +65,42 @@ interface DataTableProps<T> {
   renderDetailPanel?: (row: T) => React.ReactNode; // New prop for expansion
   /** Extra styling for one row, e.g. to highlight the reader's own. Sorting moves it with the row. */
   rowSx?: (row: T) => SxProps<Theme> | undefined;
+  /**
+   * Minimum width on a phone (below `sm`), for a table whose columns fit a phone at their natural
+   * width. Defaults to `minWidth`, which keeps the table scrolling inside its own box.
+   */
+  compactMinWidth?: number;
+  /**
+   * On a phone (below `sm`), each row is this one stacked cell instead of a line of columns, and
+   * the header becomes a sort picker over the same columns. The chevron and detail panel work as
+   * on a wide screen, and a wide screen never sees it.
+   */
+  mobileRow?: (row: T) => React.ReactNode;
+}
+
+
+/** A row's React key, from a field of the row or a function of it. */
+function rowKey<T>(row: T, keyField: keyof T | ((row: T) => string)): string {
+  return typeof keyField === 'function' ? keyField(row) : String(row[keyField]);
 }
 
 // --- Inner Row Component ---
 // (Needed to manage 'open' state per row)
 function Row<T>({ 
   row, 
-  index,
   columns, 
-  keyField, 
   renderDetailPanel,
   rowSx,
+  mobileRow,
 }: { 
   row: T, 
-  index: number,
   columns: Column<T>[], 
-  keyField: keyof T | ((row: T) => string), 
   renderDetailPanel?: (row: T) => React.ReactNode,
   rowSx?: (row: T) => SxProps<Theme> | undefined,
+  /** Set only on a phone, by the table: the row as one stacked cell. */
+  mobileRow?: (row: T) => React.ReactNode,
 }) {
   const [open, setOpen] = React.useState(false);
-  const key = typeof keyField === 'function' ? keyField(row) : (row as any)[keyField] as string;
 
   return (
     <React.Fragment>
@@ -101,7 +119,7 @@ function Row<T>({
         }}
       >
         {renderDetailPanel && (
-          <TableCell width={50}>
+          <TableCell width={mobileRow ? 40 : 50} sx={mobileRow ? { px: 0.5, verticalAlign: 'top', pt: 1 } : undefined}>
             <IconButton
               aria-label="expand row"
               size="small"
@@ -115,21 +133,20 @@ function Row<T>({
           </TableCell>
         )}
         
-        {columns.map((column) => {
-          let value: any = row;
-          if (column.id.includes('.')) {
-            const keys = column.id.split('.');
-            for (const k of keys) value = value?.[k];
-          } else {
-            value = (row as any)[column.id];
-          }
+        {mobileRow && (
+          <TableCell sx={{ pl: renderDetailPanel ? 0.5 : 1, pr: 1 }}>{mobileRow(row)}</TableCell>
+        )}
+        {!mobileRow && columns.map((column) => {
+          // A plain field, or a dotted path into the row.
+          let value: unknown = row;
+          for (const k of column.id.split('.')) value = (value as Record<string, unknown> | null | undefined)?.[k];
 
           return (
             <TableCell 
               key={column.id} 
               align={column.align || (column.numeric ? 'right' : 'left')}
             >
-              {column.render ? column.render(row) : value}
+              {column.render ? column.render(row) : (value as React.ReactNode)}
             </TableCell>
           );
         })}
@@ -137,9 +154,13 @@ function Row<T>({
       
       {renderDetailPanel && (
         <TableRow>
-          <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={columns.length + 1}>
+          <TableCell
+            style={{ paddingBottom: 0, paddingTop: 0 }}
+            sx={{ px: { xs: 0.5, sm: 2 } }}
+            colSpan={mobileRow ? 2 : columns.length + 1}
+          >
             <Collapse in={open} timeout="auto" unmountOnExit>
-              <Box sx={{ margin: 2 }}>
+              <Box sx={{ margin: { xs: 0.5, sm: 2 } }}>
                 {renderDetailPanel(row)}
               </Box>
             </Collapse>
@@ -147,6 +168,39 @@ function Row<T>({
         </TableRow>
       )}
     </React.Fragment>
+  );
+}
+
+// --- Sort picker ---
+// A stacked table has no column headers to click, so the same sort is offered as one control.
+function SortPicker<T>({ columns, orderBy, order, onChange }: {
+  columns: Column<T>[];
+  orderBy: string;
+  order: Order;
+  onChange: (id: string, order: Order) => void;
+}) {
+  const sortable = columns.filter(c => c.sortable !== false);
+  if (sortable.length === 0) return null;
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <TextField
+        select
+        size="small"
+        label="Sort by"
+        value={sortable.some(c => c.id === orderBy) ? orderBy : ''}
+        onChange={e => onChange(e.target.value, order)}
+        sx={{ minWidth: 160 }}
+      >
+        {sortable.map(c => <MenuItem key={c.id} value={c.id}>{c.label}</MenuItem>)}
+      </TextField>
+      <IconButton
+        size="small"
+        aria-label={order === 'asc' ? 'sorted ascending, switch to descending' : 'sorted descending, switch to ascending'}
+        onClick={() => onChange(orderBy, order === 'asc' ? 'desc' : 'asc')}
+      >
+        {order === 'asc' ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+      </IconButton>
+    </Box>
   );
 }
 
@@ -164,7 +218,13 @@ export default function DataTable<T>({
   minWidth = 750,
   renderDetailPanel,
   rowSx,
+  compactMinWidth,
+  mobileRow,
 }: DataTableProps<T>) {
+  // Read on the client only: these tables render after a fetch, so there is no server markup for
+  // a phone layout to disagree with, and noSsr avoids drawing the wide layout first and swapping.
+  const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'), { noSsr: true });
+  const stacked = phone && mobileRow ? mobileRow : undefined;
   const [order, setOrder] = React.useState<Order>(defaultSortOrder);
   const [orderBy, setOrderBy] = React.useState<string>(defaultSortBy || columns[0]?.id || '');
   const [page, setPage] = React.useState(0);
@@ -204,13 +264,45 @@ export default function DataTable<T>({
     if (page > 0 && data.length < page * rowsPerPage) {
       setPage(0);
     }
-  }, [data.length]);
+  }, [data.length, page, rowsPerPage]);
 
   return (
     <Paper sx={{ width: '100%', mb: 2 }}>
       <TableContainer>
-        <Table sx={{ minWidth }} size="small">
+        <Table
+          sx={stacked
+            // Fixed layout, so a wide table inside an open panel scrolls in its own box rather than
+            // stretching this one past the screen.
+            ? { tableLayout: 'fixed', width: '100%' }
+            : (theme: Theme) => ({
+              minWidth: { xs: compactMinWidth ?? minWidth, sm: minWidth },
+              // Half the side padding on a phone, where 32px a column is most of a number's width.
+              // Phone only, so a wide screen keeps MUI's own padding untouched.
+              [theme.breakpoints.down('sm')]: { '& .MuiTableCell-sizeSmall': { px: 1 } },
+            })}
+          size="small"
+        >
+          {/* A fixed layout takes its widths from the first row, which here is the one sort cell
+              spanning both columns: without these the chevron would get half the row. */}
+          {stacked && renderDetailPanel && (
+            <colgroup>
+              <col style={{ width: 40 }} />
+              <col />
+            </colgroup>
+          )}
           <TableHead>
+            {stacked ? (
+              <TableRow sx={{ bgcolor: 'background.default' }}>
+                <TableCell colSpan={renderDetailPanel ? 2 : 1} sx={{ py: 1 }}>
+                  <SortPicker
+                    columns={columns}
+                    orderBy={orderBy}
+                    order={order}
+                    onChange={(id, dir) => { setOrderBy(id); setOrder(dir); }}
+                  />
+                </TableCell>
+              </TableRow>
+            ) : (
             <TableRow sx={{ bgcolor: 'background.default' }}>
               {renderDetailPanel && <TableCell width={50} />}
               {columns.map((column) => (
@@ -241,22 +333,22 @@ export default function DataTable<T>({
                 </TableCell>
               ))}
             </TableRow>
+            )}
           </TableHead>
           <TableBody>
-            {visibleRows.map((row, index) => (
+            {visibleRows.map((row) => (
               <Row 
-                key={typeof keyField === 'function' ? keyField(row) : (row as any)[keyField] as string}
+                key={rowKey(row, keyField)}
                 row={row} 
-                index={index}
                 columns={columns}
-                keyField={keyField}
                 renderDetailPanel={renderDetailPanel}
                 rowSx={rowSx}
+                mobileRow={stacked}
               />
             ))}
             {data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={columns.length + (renderDetailPanel ? 1 : 0)} align="center" sx={{ py: 3 }}>
+                <TableCell colSpan={(stacked ? 1 : columns.length) + (renderDetailPanel ? 1 : 0)} align="center" sx={{ py: 3 }}>
                   <Typography variant="body1" color="text.secondary">
                     {noDataMessage}
                   </Typography>
