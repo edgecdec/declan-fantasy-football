@@ -5,6 +5,7 @@ import {
   type BracketMatch, type LiveWeekScore,
 } from '@/lib/betting/playoffBracket';
 import { playoffStatus, type BracketResponse, type LadderRow, type PlayoffsBody } from '@/lib/betting/playoffOdds';
+import { computeGuillotine, isGuillotineLeague } from '@/lib/betting/guillotineData';
 import { bracketByes, bracketRounds, effectiveWeekMean, simulateSeason } from '@/lib/betting/seasonSim';
 import { loadSeasonState, type LiveWeek } from '@/lib/betting/seasonState';
 import { buildMatchupMarkets } from '@/services/betting/matchupMarkets';
@@ -61,16 +62,30 @@ export function loadPlayoffs(leagueId: string | null | undefined): Promise<Playo
   return load;
 }
 
+/** The scoreboard for a week, through the same proxy the site uses, called directly rather than over HTTP. */
+async function loadGames(season: string, week: number): Promise<NflGamesResponse | null> {
+  return (await nflGames(new Request(`http://local/api/betting/nfl-games?season=${season}&week=${week}`))
+    .then(r => r.json())
+    .catch(() => null)) as NflGamesResponse | null;
+}
+
 async function computePlayoffs(leagueId: string): Promise<PlayoffsLoad> {
+  /*
+   * Guillotine / chopped first: they have no head-to-head schedule and no real winners bracket, so
+   * every check below (the empty schedule, bracketConsistent) would refuse them. They get their own
+   * simulation of the remaining chops instead.
+   */
+  const head = await fetch(`${SLEEPER_BASE}/league/${leagueId}`, { cache: 'no-store' })
+    .then(r => (r.ok ? (r.json() as Promise<{ settings?: Record<string, unknown> }>) : null))
+    .catch(() => null);
+  if (isGuillotineLeague(head)) return computeGuillotine(leagueId, loadGames);
+
   let games: NflGamesResponse | null = null;
   const loaded = await loadSeasonState(leagueId, async (week): Promise<LiveWeek> => {
     const league = await fetch(`${SLEEPER_BASE}/league/${leagueId}`, { cache: 'no-store' })
       .then(r => (r.ok ? (r.json() as Promise<{ season?: string }>) : null))
       .catch(() => null);
-    // The scoreboard through the same proxy the site uses, called directly rather than over HTTP.
-    games = (await nflGames(new Request(`http://local/api/betting/nfl-games?season=${league?.season ?? ''}&week=${week}`))
-      .then(r => r.json())
-      .catch(() => null)) as NflGamesResponse | null;
+    games = await loadGames(league?.season ?? '', week);
     const priced = games?.ok ? await buildMatchupMarkets(leagueId, week, games).catch(() => null) : null;
     const markets = priced?.markets ?? [];
     return {

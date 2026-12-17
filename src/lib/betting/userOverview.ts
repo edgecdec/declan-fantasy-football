@@ -127,13 +127,22 @@ async function computePlayoffsOverview(who: Who): Promise<OverviewLoad<PlayoffsO
     const load = await loadPlayoffs(league.league_id);
     let ladder: LadderRow[] | undefined;
     let phase: PlayoffsOverviewLeague['phase'];
-    let detail: Pick<PlayoffsOverviewLeague, 'record' | 'status' | 'alive'> = {};
+    let detail: Pick<PlayoffsOverviewLeague, 'record' | 'status' | 'alive' | 'left' | 'choppedWeek' | 'survival'> = {};
     if (load.status === 200) {
       ladder = load.body.ladder;
       phase = load.body.phase;
       if (load.body.phase === 'regular') {
         const t = load.body.teams.find(x => x.rosterId === rosterId);
         if (t) detail = { record: t.ties ? `${t.wins}-${t.losses}-${t.ties}` : `${t.wins}-${t.losses}`, status: t.status };
+      } else if (load.body.phase === 'guillotine') {
+        const body = load.body;
+        const t = body.teams.find(x => x.rosterId === rosterId);
+        detail = {
+          alive: t?.alive ?? false,
+          left: body.alive,
+          choppedWeek: t?.choppedWeek ?? null,
+          survival: body.columns.map((c, i) => ({ label: c.label, p: t?.survive[i] ?? 0 })),
+        };
       } else {
         detail = { alive: load.body.teams.some(x => x.rosterId === rosterId) };
       }

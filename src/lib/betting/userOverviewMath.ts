@@ -37,13 +37,17 @@ export type PlayoffsOverviewLeague = {
   teamCount: number;
   /** The field size, as the ladder sees it. */
   playoffTeams: number;
-  /** `final`: the bracket is decided and these are results, not odds. */
-  phase: 'regular' | 'bracket' | 'final';
+  /** `final`: the bracket is decided and these are results, not odds. `guillotine`: chops still to come. */
+  phase: 'regular' | 'bracket' | 'final' | 'guillotine';
   /** Regular season: the record, and a clinch or elimination mark when one is proven. */
   record?: string;
   status?: 'in' | 'bye' | 'out' | null;
-  /** Playoffs under way: still in the winners bracket. */
+  /** Playoffs under way: still in the winners bracket. Guillotine: not chopped yet. */
   alive?: boolean;
+  /** Guillotine: rosters still alive, the week this manager was chopped, and the chance of surviving each chop left. */
+  left?: number;
+  choppedWeek?: number | null;
+  survival?: { label: string; p: number }[];
   /** Rungs this manager has already reached or is guaranteed (a bye): facts, printed as 100. */
   sure?: Partial<Record<keyof Stages, boolean>>;
   me: Stages;
@@ -94,7 +98,9 @@ export function stageProven(l: PlayoffsOverviewLeague, key: keyof Stages): 'yes'
   const p = l.me[key];
   // Reached already, or through on a bye: certain, whatever the simulation rounds to.
   if (l.sure?.[key] && p >= 1) return 'yes';
-  const decided = l.phase === 'final' || (l.phase === 'bracket' && (key === 'playoffs' || l.alive === false));
+  // A guillotine league is "under way" from week one, so it is decided the same way a live bracket is.
+  const underWay = l.phase === 'bracket' || l.phase === 'guillotine';
+  const decided = l.phase === 'final' || (underWay && (key === 'playoffs' || l.alive === false));
   if (decided && (p >= 1 || p <= 0)) return p >= 1 ? 'yes' : 'no';
   if (l.phase === 'regular' && l.status === 'out') return 'no';
   if (l.phase === 'regular' && key === 'playoffs' && (l.status === 'in' || l.status === 'bye')) return 'yes';

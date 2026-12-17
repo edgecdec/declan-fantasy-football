@@ -1,0 +1,48 @@
+{
+ "_about": "A real chopped league (18 teams, one chop a week), week 13 at kickoff: each alive roster's best-lineup projection (bestLineupsByRoster + sideDistribution, as the site priced it) and its actual score. Roster ids only; no names. Roster 1 was chopped that week.",
+ "week": 13,
+ "teams": [
+  {
+   "rosterId": 1,
+   "mean": 167.79,
+   "sd": 27.92,
+   "actual": 132.96,
+   "choppedWeek": 13
+  },
+  {
+   "rosterId": 4,
+   "mean": 184.49,
+   "sd": 30.77,
+   "actual": 178.16,
+   "choppedWeek": 14
+  },
+  {
+   "rosterId": 6,
+   "mean": 166.2,
+   "sd": 28.22,
+   "actual": 195.42,
+   "choppedWeek": null
+  },
+  {
+   "rosterId": 8,
+   "mean": 178.42,
+   "sd": 29.76,
+   "actual": 143.62,
+   "choppedWeek": null
+  },
+  {
+   "rosterId": 11,
+   "mean": 174.42,
+   "sd": 29.34,
+   "actual": 147.88,
+   "choppedWeek": null
+  },
+  {
+   "rosterId": 16,
+   "mean": 174.39,
+   "sd": 29.73,
+   "actual": 148.04,
+   "choppedWeek": null
+  }
+ ]
+}

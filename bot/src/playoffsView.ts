@@ -1,6 +1,7 @@
 import type { APIEmbed } from 'discord.js';
 import {
-  pctText, recordText, roundNames, type BracketResponse, type PlayoffTeam, type PlayoffsBody, type PlayoffsResponse,
+  pctText, recordText, roundNames, type BracketResponse, type GuillotineResponse, type PlayoffTeam, type PlayoffsBody,
+  type PlayoffsResponse,
 } from '@/lib/betting/playoffOdds';
 import { pad, padLeft } from './format';
 
@@ -16,6 +17,7 @@ const MAX_BODY = 1900;
 const MARK: Record<NonNullable<PlayoffTeam['status']>, string> = { in: '+', bye: '^', out: 'x' };
 
 export function playoffsTitle(data: PlayoffsBody): string {
+  if (data.phase === 'guillotine') return `${data.league.name} — survival odds, week ${data.currentWeek}`;
   return data.phase === 'bracket'
     ? `${data.league.name} — playoffs, round ${data.currentRound} of ${data.rounds}`
     : `${data.league.name} — playoff odds, week ${data.currentWeek}`;
@@ -30,9 +32,43 @@ function cell(t: PlayoffTeam, p: number, provenYes: boolean): string {
   return pctText(p, t.status === 'out' ? 'no' : provenYes ? 'yes' : null);
 }
 
-/** The text fallback for either phase. */
+/** The text fallback for any phase. */
 export function renderPlayoffsText(data: PlayoffsBody): APIEmbed {
+  if (data.phase === 'guillotine') return renderGuillotineText(data);
   return data.phase === 'bracket' ? renderBracketText(data) : renderRegularText(data);
+}
+
+/** Week columns shown before WIN, as on the card. */
+const GUILLOTINE_WEEK_COLS = 5;
+
+/** A guillotine league as text: alive rosters' chance of surviving each chop, then who was chopped. */
+export function renderGuillotineText(data: GuillotineResponse): APIEmbed {
+  const all = data.columns.map((c, i) => ({ i, label: c.label === 'WIN' ? 'win' : `w${c.week}` }));
+  const cols = all.length > GUILLOTINE_WEEK_COLS + 1 ? [...all.slice(0, GUILLOTINE_WEEK_COLS), all[all.length - 1]] : all;
+  const proj = (p: number | null) => (p === null ? '' : p >= 1000 ? p.toFixed(0) : p.toFixed(1));
+  const lines = [`${pad('alive', 13)}${padLeft('proj', 7)}${cols.map(c => padLeft(c.label, 5)).join('')}`];
+  for (const t of data.teams.filter(x => x.alive)) {
+    lines.push(pad(t.name.slice(0, 12), 13) + padLeft(proj(t.projected), 7)
+      + cols.map(c => padLeft(pctText(t.survive[c.i] ?? 0, t.sure[c.i] ? 'yes' : null), 5)).join(''));
+  }
+  const chopped = data.teams.filter(x => !x.alive);
+  if (chopped.length) {
+    lines.push('', 'chopped (0 from here)');
+    for (const t of chopped) {
+      lines.push(`${pad(`wk${t.choppedWeek}`, 6)}${t.name.slice(0, 16).padEnd(17)}${proj(t.choppedPoints)}`.trimEnd());
+    }
+  }
+  return {
+    title: playoffsTitle(data),
+    description: ['```', ...lines, '```'].join('\n').slice(0, MAX_BODY),
+    color: 0x5865f2,
+    footer: {
+      text:
+        `lowest score each week is chopped · ${data.alive} of ${data.teamsTotal} left · final week ${data.lastWeek}`
+        + ` · ${data.sims.toLocaleString('en-US')} sims: this week from live lineups, later weeks shrink each edge toward the field`
+        + (data.bestBall ? ' · best ball' : ''),
+    },
+  };
 }
 
 const ROUND_SHORT: Record<string, string> = { QUARTERS: 'qf', SEMIS: 'semi', FINAL: 'fin' };

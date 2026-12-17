@@ -188,4 +188,47 @@ export type BracketResponse = {
   ladder?: LadderRow[];
 };
 
-export type PlayoffsBody = PlayoffsResponse | BracketResponse;
+/** One roster in a guillotine league, alive or chopped. */
+export type GuillotineTeam = {
+  rosterId: number;
+  name: string;
+  alive: boolean;
+  /** The week it was chopped, and the score that did it, once it is out. */
+  choppedWeek: number | null;
+  choppedPoints: number | null;
+  /** This week's expected final score and the points banked so far (alive rosters only). */
+  projected: number | null;
+  banked: number | null;
+  /** P(alive after each remaining chop), in `columns` order; the last entry is the title. Zeros once chopped. */
+  survive: number[];
+  /** Per column: certain rather than simulated (only once a single roster is left). */
+  sure: boolean[];
+  win: number;
+};
+
+/**
+ * Guillotine / chopped (settings.type 3): the lowest score each week is eliminated until one roster is
+ * left. Odds of surviving each remaining chop and of winning it all (see guillotineSim.ts).
+ */
+export type GuillotineResponse = {
+  phase: 'guillotine';
+  league: { leagueId: string; name: string; season: string };
+  /** The week whose chop is next. */
+  currentWeek: number;
+  /** The week of the final chop, a two-roster final. */
+  lastWeek: number;
+  alive: number;
+  teamsTotal: number;
+  bestBall: boolean;
+  sims: number;
+  /** One per remaining chop, e.g. WK15, WK16, then WIN (surviving the last one). */
+  columns: { week: number; label: string }[];
+  /** Alive rosters first, best chance first; then chopped ones, latest first. */
+  teams: GuillotineTeam[];
+  /** Every chop so far, earliest first. */
+  chopped: { week: number; name: string; points: number | null }[];
+  /** Every roster's four-rung ladder: alive · last four · last two · winner (see guillotineLadderRow). */
+  ladder?: LadderRow[];
+};
+
+export type PlayoffsBody = PlayoffsResponse | BracketResponse | GuillotineResponse;

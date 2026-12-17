@@ -4,6 +4,7 @@ import {
   C, CARD_W, FOOTER_H, Footer, HEADER_STRIP_H, HeaderStrip, INNER_W, PAD_X, T, clip, renderCard,
 } from '@/lib/betting/imageKit';
 import { LuckBar, signedLuck } from '@/lib/betting/luckImage';
+import { pctText } from '@/lib/betting/playoffOdds';
 import {
   STAGE_KEYS, stageCell, stageProven, type LuckOverview, type LuckOverviewLeague, type PlayoffsOverview,
   type PlayoffsOverviewLeague, type Stages,
@@ -105,6 +106,7 @@ const STAGE_LABEL: Record<keyof Stages, string> = { playoffs: 'PLAYOFFS', semis:
 export function leaguePill(l: PlayoffsOverviewLeague): { text: string; bg: string; fg?: string } | null {
   if (l.phase === 'final') return l.me.title >= 1 ? { text: 'CHAMP', bg: C.good } : { text: 'DONE', bg: C.divider, fg: C.muted };
   if (l.phase === 'bracket') return l.alive ? { text: 'ALIVE', bg: C.live } : { text: 'OUT', bg: C.bad };
+  if (l.phase === 'guillotine') return l.alive ? { text: 'ALIVE', bg: C.live } : { text: l.choppedWeek ? `CHOPPED WK${l.choppedWeek}` : 'CHOPPED', bg: C.bad };
   if (l.status === 'bye') return { text: 'BYE', bg: C.good };
   if (l.status === 'in') return { text: 'IN', bg: C.good };
   if (l.status === 'out') return { text: 'OUT', bg: C.bad };
@@ -113,20 +115,33 @@ export function leaguePill(l: PlayoffsOverviewLeague): { text: string; bg: strin
 
 /** The muted line under a league's name. */
 export function leagueSubline(l: PlayoffsOverviewLeague): string {
+  if (l.phase === 'guillotine') return guillotineSubline(l);
   const field = `${l.playoffTeams} of ${l.teamCount} make it`;
   if (l.phase === 'final') return `season over · ${field}`;
   if (l.phase === 'bracket') return `playoffs under way · ${field}`;
   return l.record ? `${l.record} · ${field}` : field;
 }
 
+/**
+ * A guillotine league's line: how many are left and, while this manager is alive, the chance of
+ * surviving the next chops and of winning. Two weeks at most, so the line fits under the name.
+ */
+export function guillotineSubline(l: PlayoffsOverviewLeague): string {
+  const left = `${l.left ?? l.playoffTeams} of ${l.teamCount} left`;
+  if (!l.alive) return `guillotine · ${left}`;
+  const rungs = l.survival ?? [];
+  const shown = rungs.length > 3 ? [...rungs.slice(0, 2), rungs[rungs.length - 1]] : rungs;
+  return [left, ...shown.map(r => `${r.label} ${pctText(r.p)}`)].join(' · ');
+}
+
 function PlayoffRow({ l, index, cw }: { l: PlayoffsOverviewLeague; index: number; cw: number }) {
   const pill = leaguePill(l);
-  const dead = (l.phase === 'regular' && l.status === 'out') || (l.phase === 'bracket' && !l.alive) || (l.phase === 'final' && l.me.title < 1);
+  const dead = (l.phase === 'regular' && l.status === 'out') || ((l.phase === 'bracket' || l.phase === 'guillotine') && !l.alive) || (l.phase === 'final' && l.me.title < 1);
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: ROW_H, flexShrink: 0, padding: `0 ${PAD_X}px`, backgroundColor: index % 2 ? C.rowAlt : C.row, borderBottom: `1px solid ${C.divider}` }}>
       <div style={{ display: 'flex', flexDirection: 'column', width: P_NAME_W, flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={{ fontSize: T.body + 1, fontWeight: 700, color: dead ? C.muted : C.text, whiteSpace: 'nowrap' }}>{clip(l.name, pill ? 22 : 27)}</div>
+          <div style={{ fontSize: T.body + 1, fontWeight: 700, color: dead ? C.muted : C.text, whiteSpace: 'nowrap' }}>{clip(l.name, pill ? (pill.text.length > 6 ? 15 : 22) : 27)}</div>
           {pill ? <Pill {...pill} /> : null}
         </div>
         <div style={{ fontSize: T.micro - 1, color: C.dim, marginTop: 3, whiteSpace: 'nowrap' }}>{leagueSubline(l)}</div>

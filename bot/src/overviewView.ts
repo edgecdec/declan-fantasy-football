@@ -26,7 +26,7 @@ function signed(n: number, digits: number): string {
 /** After a league's name: playoffs under way, finished, or a proven regular-season mark. */
 function mark(l: PlayoffsOverviewLeague): string {
   if (l.phase === 'final') return '=';
-  if (l.phase === 'bracket') return l.alive ? '*' : 'x';
+  if (l.phase === 'bracket' || l.phase === 'guillotine') return l.alive ? '*' : 'x';
   return l.status === 'out' ? 'x' : l.status === 'bye' ? '^' : l.status === 'in' ? '+' : '';
 }
 
