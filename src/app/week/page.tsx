@@ -15,7 +15,8 @@ import MatchupScoreboard from '@/components/week/MatchupScoreboard';
 import ChoppedScoreboard from '@/components/week/ChoppedScoreboard';
 import WinRatingScale from '@/components/week/WinRatingScale';
 import RatingBreakdown from '@/components/week/RatingBreakdown';
-import ChopWatch from '@/components/week/ChopWatch';
+import ChopWatch, { ChopWatchTable, useChopOdds, type ChopLoad } from '@/components/week/ChopWatch';
+import { chopSummary, pointsText } from '@/lib/betting/chopText';
 import PlayFeed from '@/components/plays/PlayFeed';
 import { rateWinProbability } from '@/services/week/winRating';
 import useRememberedUsername from '@/hooks/useRememberedUsername';
@@ -336,9 +337,12 @@ function FormatFilter({
 function ChoppedDetail({
   risk,
   lineup,
+  chopWatch,
 }: {
   risk: EliminationRisk;
   lineup: LineupOnlyLeague | null;
+  /** A guillotine league's Chop watch, shown in place of the plain field table. */
+  chopWatch?: React.ReactNode;
 }) {
   type Slot = {
     playerId: string;
@@ -474,7 +478,7 @@ function ChoppedDetail({
             />
           )}
       </Box>
-      <Box>
+      {chopWatch ? <Box>{chopWatch}</Box> : <Box>
         <DataTable
           data={risk.field}
           columns={fieldColumns}
@@ -486,7 +490,7 @@ function ChoppedDetail({
           noDataMessage="No live rosters."
           minWidth={420}
         />
-      </Box>
+      </Box>}
     </Box>
   );
 }
@@ -627,6 +631,7 @@ function MatchupsView({ rows, idle, chopAlive, spectating, week }: {
     .filter(g => g.rows.length > 0);
   // A plain regular-season week is one section; a heading over it would only repeat the page title.
   const headed = idle.length > 0 || spectating.length > 0 || groups.length > 1 || groups.some(g => g.section !== 'regular');
+  const chopRosters = new Map(chopAlive.map(c => [c.leagueId, c.rosterId]));
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       {groups.map(g => (
@@ -634,10 +639,7 @@ function MatchupsView({ rows, idle, chopAlive, spectating, week }: {
           {headed && (
             <SectionHeading title={WEEK_SECTION_TITLE[g.section]} count={g.rows.length} blurb={SECTION_BLURB[g.section]} />
           )}
-          <MatchupTable rows={g.rows} />
-          {g.section === 'regular' && chopAlive.map(c => (
-            <ChopWatchBlock key={c.leagueId} leagueId={c.leagueId} rosterId={c.rosterId} week={week} />
-          ))}
+          <MatchupTable rows={g.rows} week={week} chopRosters={chopRosters} />
         </Box>
       ))}
       {spectating.length > 0 && (
@@ -647,9 +649,7 @@ function MatchupsView({ rows, idle, chopAlive, spectating, week }: {
             count={spectating.length}
             blurb="Guillotine leagues you have been chopped from: who is next to go, and who is left to win it."
           />
-          {spectating.map(l => (
-            <ChopWatchBlock key={l.leagueId} leagueId={l.leagueId} rosterId={l.rosterId ?? null} week={week} />
-          ))}
+          <SpectatingTable leagues={spectating} week={week} />
         </Box>
       )}
       {idle.length > 0 && <IdleList idle={idle} />}
@@ -671,13 +671,106 @@ function SectionHeading({ title, count, blurb }: { title: string; count: number;
   );
 }
 
-/** One league's chop line, for the week the page is on, with my roster highlighted. */
-function ChopWatchBlock({ leagueId, rosterId, week }: { leagueId: string; rosterId: number | null; week: number }) {
+/** A guillotine league I have been chopped from, as a row: its chop line, loaded for the page's week. */
+type SpectatingRow = { leagueId: string; leagueName: string; format: LeagueFormat; load: ChopLoad | undefined };
+
+const CHOP_STATUS: Record<string, keyof typeof STATUS_LABEL> = { pre: 'not_started', upcoming: 'not_started', live: 'live', final: 'final' };
+
+/**
+ * The guillotine leagues I have been chopped from, one collapsed row each in the same columns as
+ * the matchups above, so the page reads as one list. Nothing of mine is priced, so my columns are
+ * blank; the row says who is most likely to go next, and the chevron opens the full Chop watch.
+ */
+function SpectatingTable({ leagues, week }: { leagues: IdleLeague[]; week: number }) {
+  const queries = React.useMemo(
+    () => leagues.map(l => ({ leagueId: l.leagueId, myRosterId: l.rosterId ?? null })),
+    [leagues],
+  );
+  const loads = useChopOdds(queries, week);
+  const rows: SpectatingRow[] = leagues.map(l => ({ leagueId: l.leagueId, leagueName: l.leagueName, format: l.format, load: loads.get(l.leagueId) }));
+  const dash = <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>;
+
+  const columns: Column<SpectatingRow>[] = [
+    {
+      id: 'leagueName',
+      label: 'League',
+      width: 180,
+      render: r => {
+        const out = r.load?.data?.me?.choppedWeek;
+        return (
+          <Box>
+            <Typography variant="body2" component="div" noWrap>
+              <LeagueLink leagueId={r.leagueId} name={r.leagueName} noWrap />
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: 10 }}>
+              {LEAGUE_FORMAT_LABEL[r.format]}{out ? ` · chopped wk${out}` : ''} · spectating
+            </Typography>
+          </Box>
+        );
+      },
+    },
+    {
+      id: 'scoreboard',
+      label: 'Matchup',
+      sortable: false,
+      render: r => {
+        if (!r.load) return <Box component="span" sx={{ color: 'text.disabled' }}>loading the chop line…</Box>;
+        if (r.load.error !== undefined) return <Box component="span" sx={{ color: 'text.disabled' }}>{r.load.error}</Box>;
+        const { line, sub } = chopSummary(r.load.data);
+        return (
+          <Box sx={{ textAlign: 'center', lineHeight: 1.15, minWidth: 300, maxWidth: 400, mx: 'auto' }}>
+            <Typography component="div" variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>{line}</Typography>
+            <Typography variant="caption" color="text.secondary">{sub}</Typography>
+          </Box>
+        );
+      },
+    },
+    {
+      id: 'margin',
+      label: 'Margin',
+      numeric: true,
+      width: 90,
+      tooltip: 'How far the roster most likely to be chopped is projected to finish behind the next one up.',
+      sortValue: r => r.load?.data?.bubble?.points ?? null,
+      render: r => {
+        const gap = r.load?.data?.bubble?.points;
+        if (gap == null) return dash;
+        return <Box component="span" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{pointsText(gap)}</Box>;
+      },
+    },
+    { id: 'winProbability', label: 'Win / safe %', numeric: true, width: 96, sortable: false, render: () => dash },
+    { id: 'rating', label: 'Rating', width: 172, sortable: false, render: () => dash },
+    { id: 'closeness', label: 'Closeness', numeric: true, width: 104, sortable: false, render: () => dash },
+    { id: 'toPlay', label: 'To play', numeric: true, width: 96, sortable: false, render: () => dash },
+    {
+      id: 'status',
+      label: 'Status',
+      sortValue: r => (STATUS_LABEL[CHOP_STATUS[r.load?.data?.state ?? 'pre']] ?? STATUS_LABEL.not_started).rank,
+      render: r => {
+        const s = STATUS_LABEL[CHOP_STATUS[r.load?.data?.state ?? 'pre']] ?? STATUS_LABEL.not_started;
+        return <Chip label={s.label} color={s.color} size="small" variant="outlined" />;
+      },
+    },
+  ];
+
   return (
-    <Paper variant="outlined" sx={{ p: 2, mt: 1.5 }}>
-      <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>Chop watch</Typography>
-      <ChopWatch leagueId={leagueId} myRosterId={rosterId} week={week} />
-    </Paper>
+    <DataTable
+      data={rows}
+      columns={columns}
+      keyField={r => r.leagueId}
+      defaultSortBy="leagueName"
+      defaultSortOrder="asc"
+      defaultRowsPerPage={25}
+      rowsPerPageOptions={[10, 25, 50]}
+      noDataMessage="No guillotine leagues to watch."
+      renderDetailPanel={r => (
+        <Box sx={{ p: 1, maxWidth: 1080 }}>
+          {r.load?.data
+            ? <ChopWatchTable data={r.load.data} />
+            : <Alert severity="info" variant="outlined">{r.load?.error ?? 'Loading chop odds…'}</Alert>}
+        </Box>
+      )}
+    />
   );
 }
 
@@ -708,7 +801,12 @@ function IdleList({ idle }: { idle: IdleLeague[] }) {
   );
 }
 
-function MatchupTable({ rows }: { rows: WeekRow[] }) {
+function MatchupTable({ rows, week, chopRosters }: {
+  rows: WeekRow[];
+  week: number;
+  /** Guillotine leagues I am alive in, and my roster: their expanded row holds the Chop watch. */
+  chopRosters: Map<string, number | null>;
+}) {
 
   const columns: Column<WeekRow>[] = [
     {
@@ -889,7 +987,15 @@ function MatchupTable({ rows }: { rows: WeekRow[] }) {
       noDataMessage="No matchups in the selected formats."
       renderDetailPanel={r =>
         r.chop
-          ? <ChoppedDetail risk={r.chop} lineup={r.lineup} />
+          ? (
+            <ChoppedDetail
+              risk={r.chop}
+              lineup={r.lineup}
+              chopWatch={chopRosters.has(r.leagueId)
+                ? <ChopWatch leagueId={r.leagueId} myRosterId={chopRosters.get(r.leagueId) ?? null} week={week} />
+                : undefined}
+            />
+          )
           : r.h2h ? <MatchupDetail row={r.h2h} /> : null
       }
     />

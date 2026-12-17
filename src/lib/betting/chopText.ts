@@ -79,3 +79,23 @@ export function chopFooter(body: ChopResponse): string {
   const now = body.state === 'upcoming' ? 'simulated' : 'live scores plus what is still to play';
   return `this week: ${now} · later chops: ${body.sims.toLocaleString('en-US')} sims`;
 }
+
+/**
+ * A league's chop line in two short lines, for a collapsed row: the two most likely chops with
+ * their chances (or, for a past week, who went), then how many are left.
+ */
+export function chopSummary(body: ChopResponse): { line: string; sub: string } {
+  if (isResult(body)) {
+    const out = body.teams.find(t => t.tag === 'chopped');
+    return {
+      line: out ? `${out.name} chopped · ${pointsText(out.projected)}` : `week ${body.week} final`,
+      sub: `${body.alive} played · lowest was out`,
+    };
+  }
+  const [a, b] = body.teams;
+  const part = (t: ChopTeam | undefined) => (t ? `${t.name} ${pctText(t.pChop)}%` : null);
+  return {
+    line: [part(a), part(b)].filter(Boolean).join(' · '),
+    sub: `${body.alive} of ${body.teamsTotal} left · lowest is out`,
+  };
+}

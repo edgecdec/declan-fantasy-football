@@ -30,7 +30,7 @@ type Props = {
   refreshMs?: number;
 };
 
-type Load = { data: ChopResponse; error?: undefined } | { data?: undefined; error: string };
+export type ChopLoad = { data: ChopResponse; error?: undefined } | { data?: undefined; error: string };
 
 const LIVE_REFRESH_MS = 30_000;
 
@@ -46,35 +46,63 @@ function pct(p: number | null, decided: boolean): string {
   return `${pctText(p)}%`;
 }
 
-export default function ChopWatch({ leagueId, myRosterId = null, week = null, refreshMs = LIVE_REFRESH_MS }: Props) {
-  const [load, setLoad] = React.useState<Load | null>(null);
+/** One league to watch: whose roster to mark, and which week. */
+export type ChopQuery = { leagueId: string; myRosterId?: number | null };
 
-  const fetchOnce = React.useCallback(async (signal?: AbortSignal) => {
-    const q = new URLSearchParams({ leagueId });
-    if (myRosterId !== null && myRosterId !== undefined) q.set('rosterId', String(myRosterId));
-    if (week) q.set('week', String(week));
+async function fetchChop(q: ChopQuery, week: number | null, signal?: AbortSignal): Promise<ChopLoad> {
+  const params = new URLSearchParams({ leagueId: q.leagueId });
+  if (q.myRosterId !== null && q.myRosterId !== undefined) params.set('rosterId', String(q.myRosterId));
+  if (week) params.set('week', String(week));
+  try {
+    const res = await fetch(`/api/week/chop?${params}`, { signal });
+    const body = (await res.json()) as ChopResponse | { ok: false; error: string };
+    return body.ok ? { data: body } : { error: body.error };
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    return { error: 'Could not load the chop odds.' };
+  }
+}
+
+/**
+ * Chop odds for several leagues at once, keyed by league id, refreshed while any of them is live.
+ * One hook for a list, so a table of leagues does not need one component per row to fetch.
+ */
+export function useChopOdds(queries: ChopQuery[], week: number | null = null, refreshMs = LIVE_REFRESH_MS): Map<string, ChopLoad> {
+  const [loads, setLoads] = React.useState<Map<string, ChopLoad>>(new Map());
+  // A stable key, so a new array with the same leagues does not refetch.
+  const key = queries.map(q => `${q.leagueId}:${q.myRosterId ?? ''}`).join(',');
+  const fetchAll = React.useCallback(async (signal?: AbortSignal) => {
+    const list = key ? key.split(',').map(k => {
+      const [leagueId, r] = k.split(':');
+      return { leagueId, myRosterId: r ? Number(r) : null };
+    }) : [];
     try {
-      const res = await fetch(`/api/week/chop?${q}`, { signal });
-      const body = (await res.json()) as ChopResponse | { ok: false; error: string };
-      setLoad(body.ok ? { data: body } : { error: body.error });
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setLoad({ error: 'Could not load the chop odds.' });
+      const results = await Promise.all(list.map(async q => [q.leagueId, await fetchChop(q, week, signal)] as const));
+      setLoads(new Map(results));
+    } catch {
+      // Aborted: the component moved on to other leagues or another week.
     }
-  }, [leagueId, myRosterId, week]);
+  }, [key, week]);
 
   React.useEffect(() => {
     const ac = new AbortController();
-    void fetchOnce(ac.signal);
+    void fetchAll(ac.signal);
     return () => ac.abort();
-  }, [fetchOnce]);
+  }, [fetchAll]);
 
-  const live = load?.data?.state === 'live';
+  const live = [...loads.values()].some(l => l.data?.state === 'live');
   React.useEffect(() => {
     if (!live) return;
-    const id = setInterval(() => { void fetchOnce(); }, refreshMs);
+    const id = setInterval(() => { void fetchAll(); }, refreshMs);
     return () => clearInterval(id);
-  }, [live, refreshMs, fetchOnce]);
+  }, [live, refreshMs, fetchAll]);
 
+  return loads;
+}
+
+export default function ChopWatch({ leagueId, myRosterId = null, week = null, refreshMs = LIVE_REFRESH_MS }: Props) {
+  const queries = React.useMemo(() => [{ leagueId, myRosterId }], [leagueId, myRosterId]);
+  const load = useChopOdds(queries, week, refreshMs).get(leagueId);
   if (!load) return <Typography variant="body2" color="text.secondary">Loading chop odds…</Typography>;
   if (load.error !== undefined) return <Alert severity="info" variant="outlined">{load.error}</Alert>;
   return <ChopWatchTable data={load.data} />;

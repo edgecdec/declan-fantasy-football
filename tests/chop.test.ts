@@ -5,7 +5,7 @@ import path from 'node:path';
 import { BUBBLE_MIN_P, buildChopBody, buildPastChopBody, chopBubble, chopState, withMe } from '@/lib/betting/chopOdds';
 import type { ChopResponse } from '@/lib/betting/chopTypes';
 import { loadChop, loadChopFor } from '@/lib/betting/chopData';
-import { chopCell, chopColumns, chopHeadline, isResult, meLine } from '@/lib/betting/chopText';
+import { chopCell, chopColumns, chopHeadline, chopSummary, isResult, meLine } from '@/lib/betting/chopText';
 import { chopImageHeight, chopScoreColumns, renderChopImage } from '@/lib/betting/chopImage';
 import type { GuillotineRaw, LeagueLite, MatchupLite, RosterLite } from '@/lib/betting/guillotineData';
 import { sideDistribution, type StarterInput } from '@/services/betting/liveOdds';
@@ -149,6 +149,17 @@ test('a past week: final scores, who was chopped, and rosters chopped later stil
   assert.equal(chopHeadline(b), 'Manager E chopped with 90.0, 21.0 pts behind Manager A');
   assert.deepEqual(b.chopped.map(c => c.week), [11]);
   assert.deepEqual(chopColumns(b).map(c => c.label), ['CHOPPED']);
+});
+
+test('the collapsed /week row: the two most likely chops this week, then who was out in a past week', () => {
+  const b = body();
+  const pct = (p: number) => `${Math.round(p * 100)}%`;
+  assert.deepEqual(chopSummary(b), {
+    line: `Manager D ${pct(b.teams[0].pChop)} · Manager C ${pct(b.teams[1].pChop)}`,
+    sub: '4 of 6 left · lowest is out',
+  });
+  const past = buildPastChopBody({ league: info, raw, currentWeek: 13, week: 12, lastWeek: 15, bestBall: false, matchups: raw.matchupsByWeek.get(12)! });
+  assert.deepEqual(chopSummary(past), { line: 'Manager E chopped · 90.0', sub: '5 played · lowest was out' });
 });
 
 test('the caller: highlighted while alive, spectating once chopped', () => {
