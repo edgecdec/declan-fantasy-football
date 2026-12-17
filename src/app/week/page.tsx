@@ -672,7 +672,7 @@ function SectionHeading({ title, count, blurb }: { title: string; count: number;
 }
 
 /** A guillotine league I have been chopped from, as a row: its chop line, loaded for the page's week. */
-type SpectatingRow = { leagueId: string; leagueName: string; format: LeagueFormat; load: ChopLoad | undefined };
+type SpectatingRow = { leagueId: string; leagueName: string; load: ChopLoad | undefined };
 
 const CHOP_STATUS: Record<string, keyof typeof STATUS_LABEL> = { pre: 'not_started', upcoming: 'not_started', live: 'live', final: 'final' };
 
@@ -687,7 +687,7 @@ function SpectatingTable({ leagues, week }: { leagues: IdleLeague[]; week: numbe
     [leagues],
   );
   const loads = useChopOdds(queries, week);
-  const rows: SpectatingRow[] = leagues.map(l => ({ leagueId: l.leagueId, leagueName: l.leagueName, format: l.format, load: loads.get(l.leagueId) }));
+  const rows: SpectatingRow[] = leagues.map(l => ({ leagueId: l.leagueId, leagueName: l.leagueName, load: loads.get(l.leagueId) }));
   const dash = <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>;
 
   const columns: Column<SpectatingRow>[] = [
@@ -703,7 +703,7 @@ function SpectatingTable({ leagues, week }: { leagues: IdleLeague[]; week: numbe
               <LeagueLink leagueId={r.leagueId} name={r.leagueName} noWrap />
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.disabled', fontSize: 10 }}>
-              {LEAGUE_FORMAT_LABEL[r.format]}{out ? ` · chopped wk${out}` : ''} · spectating
+              {out ? `chopped wk${out} · ` : ''}spectating
             </Typography>
           </Box>
         );
