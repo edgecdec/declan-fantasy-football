@@ -453,12 +453,15 @@ export function fetchLeagues(who: OverviewWho, opts: { season?: number | null; p
   return call<LeaguesResponse>(`/api/bot/leagues?${params}`);
 }
 
-/** Which /history view: the league grid, one rivalry, the champions, or one career. */
-export type HistoryViewName = 'matrix' | 'rivalry' | 'league' | 'career';
+/**
+ * Which /history view: in one league, the grid, one rivalry, the champions or one career; across
+ * every league (no league id), one manager (`rivals`) or two (`xrivalry`).
+ */
+export type HistoryViewName = 'matrix' | 'rivalry' | 'league' | 'career' | 'rivals' | 'xrivalry';
 
 function historyParams(leagueId: string, view: HistoryViewName, who: OverviewWho | null, opponent?: string | null): URLSearchParams {
   const params = new URLSearchParams(who ? overviewParams(who) : '');
-  params.set('leagueId', leagueId);
+  if (leagueId) params.set('leagueId', leagueId);
   params.set('view', view);
   if (opponent) params.set('opponent', opponent);
   return params;
@@ -479,6 +482,13 @@ export type HistoryLeague = { leagueId: string; name: string; seasons: number; f
 /** Everyone who has had a team in the league, for the opponent autocomplete. */
 export function fetchHistoryManagers(leagueId: string): Promise<SiteResult<{ managers: HistoryManager[] }>> {
   return call<{ managers: HistoryManager[] }>(`/api/bot/league-history?${new URLSearchParams({ leagueId, view: 'managers' })}`);
+}
+
+export type HistoryOpponent = { userId: string; name: string; leagues: number };
+
+/** Everyone in the manager's recent leagues, for the opponent autocomplete when no league is picked. */
+export function fetchHistoryOpponents(who: OverviewWho): Promise<SiteResult<{ opponents: HistoryOpponent[] }>> {
+  return call<{ opponents: HistoryOpponent[] }>(`/api/bot/league-history?view=opponents&${overviewParams(who)}`);
 }
 
 /** A manager's leagues this season, deepest history first, for the league autocomplete. */

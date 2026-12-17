@@ -174,6 +174,14 @@ async function loadSeason(league: SleeperLeague, brackets: boolean): Promise<Cha
 }
 
 /**
+ * One season, for a caller that already holds the league object (a manager's league list carries
+ * every season's), so no chain walk is needed. Same memo as the chain's own seasons.
+ */
+export function getChainSeason(league: SleeperLeague, opts: { brackets?: boolean } = {}): Promise<ChainSeason> {
+  return loadSeason(league, opts.brackets === true);
+}
+
+/**
  * Every season of the league, OLDEST first, `leagueId`'s own season last.
  *
  * `maxSeasons` bounds the walk (default 10): each season costs a handful of calls before any

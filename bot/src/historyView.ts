@@ -1,6 +1,7 @@
 import type { APIEmbed } from 'discord.js';
 import type {
-  CareerView, GameRef, HistoryMeta, HistoryView, LeagueView, MatrixView, Record3, RivalryView,
+  CareerView, CrossLeagueRow, CrossMeta, CrossRivalryView, GameRef, HistoryMeta, HistoryView, LeagueView, MatrixView, Record3,
+  RivalryView, RivalsView,
 } from '@/lib/history/historyTypes';
 
 /**
@@ -19,7 +20,8 @@ const n3 = (r: Record3) => r.w + r.l + r.t;
 const pct = (r: Record3) => (n3(r) ? (r.w + r.t / 2) / n3(r) : 0);
 const f1 = (n: number) => n.toFixed(1);
 const f2 = (n: number) => n.toFixed(2);
-const when = (g: { season: string; label: string }) => `${g.season} ${g.label}`;
+const when = (g: { season: string; label: string; league?: string }) => `${g.season} ${g.label}${g.league ? ` (${clean(g.league)})` : ''}`;
+const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`;
 const ordinal = (n: number) => {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
   return `${n}${s}`;
@@ -30,7 +32,7 @@ export function clean(name: string): string {
   return name.replace(/[`*_~|\\]/g, '').replace(/\s+/g, ' ').trim() || '(unnamed)';
 }
 
-function span(m: HistoryMeta): string {
+function span(m: { first: string; last: string }): string {
   return m.first === m.last ? m.first : `${m.first}–${m.last}`;
 }
 
@@ -41,11 +43,29 @@ export function footerText(m: HistoryMeta): string {
   const parts = [seasons, 'regular season + playoffs'];
   if (m.guillotineSeasons.length) parts.push('guillotine seasons have no head-to-head');
   if (m.excluded) parts.push(`${m.excluded} consolation/placement game${m.excluded === 1 ? '' : 's'} left out`);
+  if (m.forfeits) parts.push(`${m.forfeits} forfeit${m.forfeits === 1 ? '' : 's'} (a side scored 0) left out`);
   if (m.medianSeasons.length) parts.push('median games not counted');
   return parts.join(' · ');
 }
 
+/** The cross-league footer: what the numbers leave out, across every league. */
+export function crossFooterText(m: CrossMeta): string {
+  const head = `${m.leagues} league${m.leagues === 1 ? '' : 's'}, ${m.seasons} season${m.seasons === 1 ? '' : 's'}, ${span(m)}`;
+  if (m.guillotineSeasons === m.seasons) return `${head} · guillotine only: no head-to-head games`;
+  const parts = [head, 'regular season + playoffs'];
+  if (m.guillotineSeasons) parts.push(`${m.guillotineSeasons} guillotine season${m.guillotineSeasons === 1 ? '' : 's'}: no head-to-head`);
+  if (m.excluded) parts.push(`${m.excluded} consolation/placement game${m.excluded === 1 ? '' : 's'} left out`);
+  if (m.forfeits) parts.push(`${m.forfeits} forfeit${m.forfeits === 1 ? '' : 's'} (a side scored 0) left out`);
+  if (m.medianSeasons) parts.push('median games not counted');
+  return parts.join(' · ');
+}
+
+/** "ended 2023" for a league nobody renewed, "until 2023" for one that went on without one of them. */
+const tag = (r: CrossLeagueRow) => (r.status === 'ended' ? ` · ended ${r.last}` : r.status === 'left' ? ` · until ${r.last}` : '');
+
 export function historyTitle(v: HistoryView): string {
+  if (v.view === 'xrivalry') return `${clean(v.who.name)} vs ${clean(v.opponent.name)} — every league`;
+  if (v.view === 'rivals') return `${clean(v.who.name)} — every league`;
   const league = clean(v.meta.leagueName);
   switch (v.view) {
     case 'matrix': return `${league} — head-to-head, all time`;
@@ -70,6 +90,18 @@ function extremes(v: MatrixView, row: number): { best: string | null; worst: str
 /** The line beside a card, and the start of the text version. */
 export function historySummary(v: HistoryView): string {
   switch (v.view) {
+    case 'xrivalry': {
+      const leagues = `${v.meta.leagues} league${v.meta.leagues === 1 ? '' : 's'}`;
+      const g = v.games[v.games.length - 1];
+      if (!g) return `**${clean(v.who.name)}** and **${clean(v.opponent.name)}** shared ${leagues} but never met head-to-head.`;
+      return `**${rec(v.all)}** across ${leagues} (regular ${rec(v.regular)}, playoffs ${rec(v.playoffs)}) · streak ${v.streak} · last met ${when(g)}, ${g.result} ${f2(g.us)}–${f2(g.them)}`;
+    }
+    case 'rivals': {
+      const titles = v.titles ? `${v.titles} title${v.titles === 1 ? '' : 's'}` : 'no titles';
+      const top = v.rivals[0];
+      const most = top ? ` · most met **${clean(top.person.name)}** ${top.meetings}× (${rec(top.record)})` : '';
+      return `**${rec(v.all)}** across ${v.meta.leagues} league${v.meta.leagues === 1 ? '' : 's'} and ${v.meta.seasons} season${v.meta.seasons === 1 ? '' : 's'} (playoffs ${rec(v.playoffs)}) · ${titles}${most}`;
+    }
     case 'matrix': {
       const i = v.who ? v.managers.findIndex(m => m.userId === v.who!.userId) : -1;
       const top = v.managers[0];
@@ -98,10 +130,13 @@ export function historySummary(v: HistoryView): string {
   }
 }
 
+/** One league's link; the cross-league views are about no league in particular, so they have none. */
+const link = (v: HistoryView) => ('leagueId' in v.meta ? { url: `${SLEEPER_LEAGUE}/${v.meta.leagueId}/matchup` } : {});
+
 export function historyImageEmbed(v: HistoryView, fileName: string): APIEmbed {
   return {
     title: historyTitle(v),
-    url: `${SLEEPER_LEAGUE}/${v.meta.leagueId}/matchup`,
+    ...link(v),
     color: COLOR,
     description: historySummary(v),
     image: { url: `attachment://${fileName}` },
@@ -128,7 +163,7 @@ function moment(label: string, g: GameRef | null): string | null {
   return g ? `**${label}** ${f2(g.us)}–${f2(g.them)}, ${when(g)}` : null;
 }
 
-function rivalryText(v: RivalryView): string[] {
+function rivalryText(v: Omit<RivalryView, 'view' | 'meta'>): string[] {
   return [
     `Points **${f1(v.pf)}–${f1(v.pa)}** · per meeting ${f1(v.perGameFor)}–${f1(v.perGameAgainst)}`,
     `Longest runs: won ${v.longestWin} in a row, lost ${v.longestLoss}`,
@@ -166,15 +201,59 @@ function careerText(v: CareerView): string[] {
   );
 }
 
+function leagueLine(r: CrossLeagueRow, pair: boolean): string {
+  const met = r.headToHead ? (r.record.w + r.record.l + r.record.t ? rec(r.record) : 'never met') : 'guillotine';
+  const playoffs = n3(r.playoffs) ? ` · playoffs ${rec(r.playoffs)}` : '';
+  const titles = pair ? (r.titles || r.oppTitles ? ` · titles ${r.titles}–${r.oppTitles}` : '') : r.titles ? ` · ${r.titles} title${r.titles === 1 ? '' : 's'}` : '';
+  return `**${clean(r.name)}** ${span(r)} · ${met}${playoffs}${titles}${tag(r)}`;
+}
+
+function crossRivalryText(v: CrossRivalryView): string[] {
+  return [
+    ...capped(v.leagues.map(r => leagueLine(r, true))),
+    '',
+    ...rivalryText(v),
+  ];
+}
+
+function rivalsText(v: RivalsView): string[] {
+  const most = v.rivals.slice(0, 15).map((r, i) =>
+    `${i + 1}. **${clean(r.person.name)}** ${r.meetings} met · ${rec(r.record)} (${Math.round(r.pct * 100)}%) · ${signed(r.margin)} a game · ${r.leagues} league${r.leagues === 1 ? '' : 's'}`);
+  const extremes = [
+    v.best ? `Best against **${clean(v.best.person.name)}** ${rec(v.best.record)}` : null,
+    v.worst ? `Worst against **${clean(v.worst.person.name)}** ${rec(v.worst.record)}` : null,
+  ].filter((x): x is string => x !== null);
+  const leagues = v.leagues.slice(0, 10).map(r => leagueLine(r, false));
+  return [
+    `Most met (sorted by meetings, then win %; ${v.opponents} opponents in all):`,
+    ...most,
+    ...(extremes.length ? ['', extremes.join(' · ')] : []),
+    '',
+    ...leagues,
+    ...(v.leagues.length > 10 ? [`…and ${v.leagues.length - 10} more leagues`] : []),
+    ...(v.titleSeasons.length ? ['', `Titles: ${v.titleSeasons.map(t => `${t.season} ${clean(t.league)}`).join(' · ')}`] : []),
+  ];
+}
+
+function bodyOf(v: HistoryView): string[] {
+  switch (v.view) {
+    case 'matrix': return matrixText(v);
+    case 'rivalry': return rivalryText(v);
+    case 'league': return leagueText(v);
+    case 'career': return careerText(v);
+    case 'xrivalry': return crossRivalryText(v);
+    case 'rivals': return rivalsText(v);
+  }
+}
+
 /** The whole view as text, for when the picture fails. */
 export function renderHistoryText(v: HistoryView): APIEmbed {
-  const body = v.view === 'matrix' ? matrixText(v) : v.view === 'rivalry' ? rivalryText(v) : v.view === 'league' ? leagueText(v) : careerText(v);
   return {
     title: historyTitle(v),
-    url: `${SLEEPER_LEAGUE}/${v.meta.leagueId}/matchup`,
+    ...link(v),
     color: COLOR,
-    description: [historySummary(v), '', ...body].join('\n').slice(0, 4000),
-    footer: { text: footerText(v.meta) },
+    description: [historySummary(v), '', ...bodyOf(v)].join('\n').slice(0, 4000),
+    footer: { text: 'leagueId' in v.meta ? footerText(v.meta) : crossFooterText(v.meta) },
   };
 }
 
@@ -185,6 +264,15 @@ export function leagueChoices(leagues: { leagueId: string; name: string; seasons
     .filter(l => !q || l.name.toLowerCase().includes(q) || l.leagueId.startsWith(q))
     .slice(0, 25)
     .map(l => ({ name: `${l.name} · ${l.seasons} season${l.seasons === 1 ? '' : 's'}${l.seasons > 1 ? ` since ${l.first}` : ''}`.slice(0, 100), value: l.leagueId }));
+}
+
+/** Opponents across leagues: everyone in the caller's recent leagues, most shared first. */
+export function opponentChoices(opponents: { userId: string; name: string; leagues: number }[], typed: string, exclude: string | null = null) {
+  const q = typed.trim().toLowerCase();
+  return opponents
+    .filter(o => o.userId !== exclude && (!q || o.name.toLowerCase().includes(q)))
+    .slice(0, 25)
+    .map(o => ({ name: `${o.name} · in ${o.leagues} of your leagues lately`.slice(0, 100), value: o.userId }));
 }
 
 export function managerChoices(managers: { userId: string; name: string; seasons: number }[], typed: string, exclude: string | null = null) {

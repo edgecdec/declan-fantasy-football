@@ -118,6 +118,20 @@ test('regular season: pairs by matchup_id, commissioner corrections win, a tie i
   assert.equal(tie.winner, null);
 });
 
+test('a side that scored 0 forfeited: kept as a game, never as head-to-head', () => {
+  // 2025 week 2: the orphaned roster scored nothing against bob.
+  const forfeit = seasonGames(s2025).find(x => x.kind === 'forfeit')!;
+  assert.deepEqual([forfeit.label, forfeit.a, forfeit.b, forfeit.pa, forfeit.pb], ['wk2', 'bob', 'roster:3', 100, 0]);
+  const v = matrixView(data, null);
+  assert.equal(v.meta.forfeits, 1);
+  const bob = v.managers.find(m => m.userId === 'bob')!;
+  assert.equal(games3(bob.record), 6, 'three 2024 weeks, two 2024 playoff games, one 2025 week; the forfeit is not a seventh');
+  // A commissioner's forced result is the same thing: 999 against an empty roster.
+  const forced = seasonGames(season({ year: '2026', owners: OWNERS, weeks: { 1: [[1, 1, 70, 999], [2, 1, 0], [3, 2, 90], [4, 2, 80]] }, settings: { playoff_week_start: 0 } }));
+  assert.deepEqual(forced.map(g => g.kind), ['forfeit', 'regular']);
+  assert.match(footnote(v.meta), /1 forfeit \(a side scored 0\) left out/);
+});
+
 test('playoffs: the championship path, placement apart, a toilet bowl won on points; unfinished rounds left out', () => {
   // A toilet bowl advances the LOWER score, so its `w` (dan) is not who won the game (cat, 99-90).
   const g = seasonGames({ ...s2024, losersBracket: [{ r: 1, m: 5, t1: 3, t2: 4, w: 4, l: 3 }] });
@@ -130,7 +144,7 @@ test('playoffs: the championship path, placement apart, a toilet bowl won on poi
   assert.equal(third.winner, 'cat');
   const bowl = g.find(x => x.kind === 'consolation')!;
   assert.equal(bowl.winner, 'cat');
-  assert.equal(seasonGames(s2025).filter(x => x.kind !== 'regular').length, 0, 'no winner yet, so not a game');
+  assert.equal(seasonGames(s2025).filter(x => x.kind === 'playoff' || x.kind === 'placement').length, 0, 'no winner yet, so not a game');
   assert.equal(seasonGames(s2025).filter(x => x.week === 3).length, 0, 'week 3 is not over');
 });
 

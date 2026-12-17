@@ -52,8 +52,10 @@ import {
   fetchLeagueHistoryImage,
   fetchHistoryLeagues,
   fetchHistoryManagers,
+  fetchHistoryOpponents,
   type HistoryLeague,
   type HistoryManager,
+  type HistoryOpponent,
   fetchWeek,
   fetchWeekImage,
   type OverviewWho,
@@ -73,7 +75,7 @@ import { chopImageEmbed, renderChopText } from './chopView';
 import { overviewImageEmbed, renderLuckOverview, renderPlayoffsOverview } from './overviewView';
 import { renderWeekText, weekImageEmbeds } from './weekView';
 import { messages, renderLeagues, resolvePlayer, searchPlayers, type IndexPlayer } from './leaguesView';
-import { historyImageEmbed, leagueChoices, managerChoices, renderHistoryText } from './historyView';
+import { historyImageEmbed, leagueChoices, managerChoices, opponentChoices, renderHistoryText } from './historyView';
 import type { FormatFilter, StatusFilter } from '@/lib/betting/leagueList';
 import playerIndex from '../../data/player_index.json';
 import { renderSchedulePercentileText, renderScheduleText, scheduleImageEmbed } from './scheduleView';
@@ -250,15 +252,15 @@ export const commandDefinitions = [
     ),
   new SlashCommandBuilder()
     .setName('history')
-    .setDescription('A league’s all-time history: the head-to-head grid, one rivalry, champions, a career')
+    .setDescription('All-time head-to-head: every league you have played, or one league’s grid, champions, a career')
     .addStringOption(o =>
-      o.setName('league').setDescription('One of your leagues, or any league id. Defaults to this channel’s').setAutocomplete(true),
+      o.setName('league').setDescription('One of your leagues, or any league id. Leave empty for every league you’ve played').setAutocomplete(true),
     )
     .addStringOption(o =>
-      o.setName('opponent').setDescription('One manager: your rivalry with them').setAutocomplete(true),
+      o.setName('opponent').setDescription('One manager: your rivalry with them, in that league or across every league').setAutocomplete(true),
     )
     .addStringOption(o =>
-      o.setName('view').setDescription('Without an opponent, defaults to the head-to-head grid').addChoices(
+      o.setName('view').setDescription('For one league (this channel’s if you pick none): the grid, champions or a career').addChoices(
         { name: 'head-to-head grid', value: 'matrix' },
         { name: 'champions and records', value: 'league' },
         { name: 'career', value: 'career' },
@@ -1114,6 +1116,7 @@ async function handleLeagues(i: ChatInputCommandInteraction): Promise<void> {
  */
 const historyLeagueCache = new Map<string, { at: number; leagues: HistoryLeague[] }>();
 const historyManagerCache = new Map<string, { at: number; managers: HistoryManager[] }>();
+const historyOpponentCache = new Map<string, { at: number; opponents: HistoryOpponent[] }>();
 const HISTORY_CACHE_MS = 10 * 60_000;
 
 function remembered<T>(cache: Map<string, { at: number } & T>, key: string, value: T): void {
@@ -1138,6 +1141,16 @@ async function historyManagersFor(leagueId: string): Promise<HistoryManager[]> {
   if (!res.ok) return hit?.managers ?? [];
   remembered(historyManagerCache, leagueId, { managers: res.data.managers });
   return res.data.managers;
+}
+
+async function historyOpponentsFor(who: OverviewWho): Promise<HistoryOpponent[]> {
+  const key = 'username' in who ? `u:${who.username.toLowerCase()}` : `d:${who.discordUserId}`;
+  const hit = historyOpponentCache.get(key);
+  if (hit && Date.now() - hit.at < HISTORY_CACHE_MS) return hit.opponents;
+  const res = await fetchHistoryOpponents(who);
+  if (!res.ok) return hit?.opponents ?? [];
+  remembered(historyOpponentCache, key, { opponents: res.data.opponents });
+  return res.data.opponents;
 }
 
 const historyWho = (username: string | null, discordUserId: string): OverviewWho =>
@@ -1176,7 +1189,14 @@ async function autocompleteHistory(i: AutocompleteInteraction): Promise<void> {
     return;
   }
   if (focused.name === 'opponent') {
-    const league = await historyLeague(i.options.getString('league')?.trim() || null, who, i.guildId, i.channelId).catch(() => null);
+    const typedLeague = i.options.getString('league')?.trim() || null;
+    if (!typedLeague) {
+      // No league: the rivalry is across every league, so offer the caller's recent league-mates.
+      const opponents = await historyOpponentsFor(who).catch(() => []);
+      await i.respond(opponentChoices(opponents, String(focused.value)));
+      return;
+    }
+    const league = await historyLeague(typedLeague, who, i.guildId, i.channelId).catch(() => null);
     const managers = league && 'leagueId' in league ? await historyManagersFor(league.leagueId).catch(() => []) : [];
     await i.respond(managerChoices(managers, String(focused.value)));
     return;
@@ -1184,24 +1204,52 @@ async function autocompleteHistory(i: AutocompleteInteraction): Promise<void> {
   await i.respond([]);
 }
 
+/** A cold cross-league view reads every season of every league: say so if it is taking a while. */
+const HISTORY_SLOW_MS = 4000;
+
 /**
- * /history — a league's all time, as a card. Without an opponent, the whole league's head-to-head
- * grid; with one, that rivalry; `view` for the champions or a career. Any league id works, as for
- * /luck: it is public Sleeper data. The caller defaults to their linked account, as /week does.
+ * /history — all time, as a card.
+ *
+ * - No league: across every league. Alone, the caller's whole Sleeper career and who they have met
+ *   most; with an opponent, the two of them in every league they both had a team in.
+ * - A league (or `view`, which means "this channel's league" when none is named): that league's
+ *   head-to-head grid, one rivalry, the champions or a career.
+ *
+ * Any league id works, as for /luck: it is public Sleeper data. The caller defaults to their linked
+ * account, as /week does; `user` makes it anyone, so two other people's rivalry works too.
  */
 async function handleHistory(i: ChatInputCommandInteraction): Promise<void> {
   const username = i.options.getString('user')?.trim() || null;
   const opponent = i.options.getString('opponent')?.trim() || null;
-  const picked = (i.options.getString('view') ?? 'matrix') as 'matrix' | 'league' | 'career';
-  const view = opponent ? 'rivalry' : picked;
+  const typedLeague = i.options.getString('league')?.trim() || null;
+  const picked = i.options.getString('view') as 'matrix' | 'league' | 'career' | null;
   const who = historyWho(username, i.user.id);
 
-  const league = await historyLeague(i.options.getString('league')?.trim() || null, who, i.guildId, i.channelId);
-  if ('error' in league) {
-    await i.editReply({ content: league.error, allowedMentions: { parse: [] } });
-    return;
+  // Across every league unless a league, or a one-league view, was asked for. A career with no
+  // league is the every-league card, which is a career across all of them.
+  const everyLeague = !typedLeague && (!picked || (picked === 'career' && !opponent));
+  const view = everyLeague ? (opponent ? 'xrivalry' : 'rivals') : opponent ? 'rivalry' : (picked ?? 'matrix');
+
+  let leagueId = '';
+  if (!everyLeague) {
+    const league = await historyLeague(typedLeague, who, i.guildId, i.channelId);
+    if ('error' in league) {
+      await i.editReply({ content: league.error, allowedMentions: { parse: [] } });
+      return;
+    }
+    leagueId = league.leagueId;
   }
-  const res = await fetchLeagueHistory(league.leagueId, view, who, opponent);
+
+  let interim: Promise<unknown> | null = null;
+  const slow = everyLeague
+    ? setTimeout(() => {
+      interim = i.editReply({ content: 'Reading every season of every league — the first time takes a minute or two…', allowedMentions: { parse: [] } }).catch(() => null);
+    }, HISTORY_SLOW_MS)
+    : null;
+  const res = await fetchLeagueHistory(leagueId, view, who, opponent);
+  if (slow) clearTimeout(slow);
+  // The interim message must land before the answer, or it would overwrite it.
+  if (interim) await interim;
   if (!res.ok) {
     await i.editReply({
       content: res.error === 'not_linked'
@@ -1212,13 +1260,13 @@ async function handleHistory(i: ChatInputCommandInteraction): Promise<void> {
     return;
   }
   const name = `history-${view}.png`;
-  const image = await fetchLeagueHistoryImage(league.leagueId, view, who, opponent);
+  const image = await fetchLeagueHistoryImage(leagueId, view, who, opponent);
   if (image.ok) {
-    await i.editReply({ embeds: [historyImageEmbed(res.data, name)], files: [new AttachmentBuilder(image.data, { name })], allowedMentions: { parse: [] } });
+    await i.editReply({ content: '', embeds: [historyImageEmbed(res.data, name)], files: [new AttachmentBuilder(image.data, { name })], allowedMentions: { parse: [] } });
     return;
   }
   console.error('[bot] history image failed:', image.error);
-  await i.editReply({ embeds: [renderHistoryText(res.data)], allowedMentions: { parse: [] } });
+  await i.editReply({ content: '', embeds: [renderHistoryText(res.data)], allowedMentions: { parse: [] } });
 }
 
 async function handleLuck(i: ChatInputCommandInteraction): Promise<void> {

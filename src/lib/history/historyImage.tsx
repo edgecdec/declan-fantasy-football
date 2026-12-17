@@ -17,8 +17,8 @@ import { games3, pct } from '@/lib/history/historyViews';
  * "you". Gold is titles and nothing else.
  */
 
-const GOLD = '#f5c542';
-const TITLE_H = 54;
+export const GOLD = '#f5c542';
+export const TITLE_H = 54;
 /** Below this many meetings a grid cell is faded: two games are not a rivalry. */
 export const FAINT_MEETINGS = 4;
 
@@ -28,28 +28,63 @@ export function faintBelow(cells: (Record3 | null)[][]): number {
   return Math.min(FAINT_MEETINGS, most);
 }
 
-const rec = (r: Record3) => (r.t ? `${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}`);
-const pctText = (r: Record3) => `${Math.round(pct(r) * 100)}%`;
-const f1 = (n: number) => n.toFixed(1);
-const f2 = (n: number) => n.toFixed(2);
-const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`;
-const when = (g: { season: string; label: string }) => `${g.season} ${g.label}`;
-const resultColour = (r: 'W' | 'L' | 'T') => (r === 'W' ? C.good : r === 'L' ? C.bad : C.muted);
+export const rec = (r: Record3) => (r.t ? `${r.w}-${r.l}-${r.t}` : `${r.w}-${r.l}`);
+export const pctText = (r: Record3) => `${Math.round(pct(r) * 100)}%`;
+export const f1 = (n: number) => n.toFixed(1);
+export const f2 = (n: number) => n.toFixed(2);
+export const signed = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}`;
+/** When a game was, and in which league when games from several are pooled. */
+export const when = (g: { season: string; label: string; league?: string }) => `${g.season} ${g.label}${g.league ? ` · ${clip(g.league, 24)}` : ''}`;
+export const resultColour = (r: 'W' | 'L' | 'T') => (r === 'W' ? C.good : r === 'L' ? C.bad : C.muted);
 
 function span(m: HistoryMeta): string {
   const years = m.first === m.last ? m.first : `${m.first}–${m.last}`;
   return `${years} · ${m.seasons} SEASON${m.seasons === 1 ? '' : 'S'}`;
 }
 
-/** What was left out of the head-to-head numbers, said once on every card. */
-export function footnote(m: HistoryMeta): string {
-  if (m.guillotineSeasons.length === m.seasons) return 'a guillotine: no head-to-head games, only who outlasted whom';
-  const parts = ['regular season + playoffs'];
-  if (m.guillotineSeasons.length) parts.push(`guillotine season${m.guillotineSeasons.length === 1 ? '' : 's'} have no head-to-head`);
-  if (m.excluded) parts.push(`${m.excluded} consolation/placement game${m.excluded === 1 ? '' : 's'} left out`);
-  if (m.medianSeasons.length) parts.push('median games not counted');
-  return parts.join(' · ');
+const s = (n: number) => (n === 1 ? '' : 's');
+
+/** About what fits beside the footer's name at the footer's size, measured on rendered cards. */
+const NOTE_CHARS = 86;
+
+/**
+ * What the head-to-head numbers leave out, packed into up to three lines: on one, a deep league's
+ * note runs into the footer's name.
+ */
+export function footnoteLines(m: { seasons: number; excluded: number; forfeits: number; medianSeasons: number; guillotineSeasons: number }): string[] {
+  if (m.guillotineSeasons === m.seasons) return ['a guillotine: no head-to-head games, only who outlasted whom'];
+  const items = ['regular season + playoffs'];
+  if (m.medianSeasons) items.push('median games not counted');
+  if (m.excluded) items.push(`${m.excluded} consolation/placement game${s(m.excluded)} left out`);
+  if (m.forfeits) items.push(`${m.forfeits} forfeit${s(m.forfeits)} (a side scored 0) left out`);
+  if (m.guillotineSeasons) items.push(`${m.guillotineSeasons} guillotine season${s(m.guillotineSeasons)}: no head-to-head`);
+  const lines: string[] = [];
+  for (const item of items) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && last.length + 3 + item.length <= NOTE_CHARS) lines[lines.length - 1] = `${last} · ${item}`;
+    else lines.push(item);
+  }
+  return lines;
 }
+
+/** One league's footnote as a line, for a test or a caption. */
+export function footnote(m: HistoryMeta): string {
+  return footnoteLines({ ...m, medianSeasons: m.medianSeasons.length, guillotineSeasons: m.guillotineSeasons.length }).join(' · ');
+}
+
+/** The footer of every /history card: the footnote, beside the site's name. */
+export function NoteFooter({ lines }: { lines: string[] }) {
+  return (
+    <Footer left={
+      <div style={{ display: 'flex', flexDirection: 'column', width: 580, lineHeight: 1.2 }}>
+        {lines.map((l, i) => <div key={i} style={{ display: 'flex', whiteSpace: 'nowrap' }}>{l}</div>)}
+      </div>
+    } />
+  );
+}
+
+const leagueNote = (m: HistoryMeta) =>
+  <NoteFooter lines={footnoteLines({ ...m, medianSeasons: m.medianSeasons.length, guillotineSeasons: m.guillotineSeasons.length })} />;
 
 function Title({ text, sub }: { text: string; sub?: string }) {
   return (
@@ -61,7 +96,7 @@ function Title({ text, sub }: { text: string; sub?: string }) {
 }
 
 /** A drawn cup: emoji and ★ are not in the card font. With a count beside it when more than one. */
-function Trophies({ n, size = 14 }: { n: number; size?: number }) {
+export function Trophies({ n, size = 14 }: { n: number; size?: number }) {
   if (!n) return null;
   const cupW = Math.round(size * 0.8);
   return (
@@ -169,7 +204,7 @@ export function renderMatrixImage(v: MatrixView): ImageResponse {
           {v.managers.some(m => m.titles) ? <div style={{ display: 'flex', alignItems: 'center', marginLeft: 12 }}><Trophies n={1} size={12} /><div style={{ marginLeft: 5 }}>title</div></div> : null}
         </div>
       </div>
-      <Footer note={footnote(v.meta)} />
+      {leagueNote(v.meta)}
     </div>,
     matrixImageHeight(n),
   );
@@ -177,12 +212,12 @@ export function renderMatrixImage(v: MatrixView): ImageResponse {
 
 // ---------------------------------------------------------------- one rivalry
 
-const DUEL_H = 150;
-const TILES_H = 86;
-const CHART_H = 150;
-const MOMENT_H = 40;
-const PLAYOFF_ROW_H = 32;
-const STRIP_H = 64;
+export const DUEL_H = 150;
+export const TILES_H = 86;
+export const CHART_H = 150;
+export const MOMENT_H = 40;
+export const PLAYOFF_ROW_H = 32;
+export const STRIP_H = 64;
 
 export function rivalryAssetUrls(v: RivalryView): Record<string, string | null> {
   return { 'avatar:who': avatarUrl(v.who.avatar), 'avatar:opponent': avatarUrl(v.opponent.avatar) };
@@ -195,7 +230,7 @@ export function rivalryImageHeight(v: RivalryView): number {
   return 4 + HEADER_STRIP_H + DUEL_H + TILES_H + (v.games.length ? 34 + CHART_H + 10 : 0) + 34 + moments(v) * MOMENT_H + playoff + STRIP_H + FOOTER_H + 12;
 }
 
-function Tile({ label, value, sub, colour = C.text, width }: { label: string; value: string; sub?: string; colour?: string; width: number }) {
+export function Tile({ label, value, sub, colour = C.text, width }: { label: string; value: string; sub?: string; colour?: string; width: number }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width, height: TILES_H - 12, padding: '10px 12px', borderRadius: 8, backgroundColor: C.row, flexShrink: 0 }}>
       <div style={{ fontSize: T.micro, fontWeight: 700, color: C.dim }}>{label}</div>
@@ -205,7 +240,7 @@ function Tile({ label, value, sub, colour = C.text, width }: { label: string; va
   );
 }
 
-function SectionLabel({ text, right }: { text: string; right?: string }) {
+export function SectionLabel({ text, right }: { text: string; right?: string }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', height: 34, paddingBottom: 6, fontSize: T.micro, fontWeight: 700, color: C.dim, flexShrink: 0 }}>
       <div>{text}</div>
@@ -218,12 +253,12 @@ function SectionLabel({ text, right }: { text: string; right?: string }) {
 export const weeklyMargin = (g: GameRef) => (g.us - g.them) / Math.max(1, g.weeks);
 
 /** One bar per meeting, oldest first: up is a win by that much, down a loss. Playoff games ringed in gold. */
-function MarginChart({ games }: { games: GameRef[] }) {
+export function MarginChart({ games }: { games: GameRef[] }) {
   const h = CHART_H - 26;
   const mid = h / 2;
   const scale = Math.max(20, ...games.map(g => Math.abs(weeklyMargin(g))));
-  const gap = games.length > 40 ? 2 : 5;
-  const bar = Math.max(3, Math.min(64, Math.floor((INNER_W - gap * games.length) / Math.max(1, games.length))));
+  const gap = games.length > 100 ? 1 : games.length > 40 ? 2 : 5;
+  const bar = Math.max(2, Math.min(64, Math.floor((INNER_W - gap * games.length) / Math.max(1, games.length))));
   const seasons: { season: string; from: number; n: number }[] = [];
   games.forEach((g, i) => {
     const last = seasons[seasons.length - 1];
@@ -260,19 +295,22 @@ function MarginChart({ games }: { games: GameRef[] }) {
   );
 }
 
-function Moment({ label, g }: { label: string; g: GameRef }) {
+export function Moment({ label, g }: { label: string; g: GameRef }) {
   const m = g.us - g.them;
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: MOMENT_H, borderBottom: `1px solid ${C.divider}`, flexShrink: 0 }}>
       <div style={{ display: 'flex', width: 150, fontSize: T.micro, fontWeight: 700, color: C.dim }}>{label}</div>
       <div style={{ display: 'flex', width: 220, fontSize: T.body, fontWeight: 700, color: C.text }}>{`${f2(g.us)} – ${f2(g.them)}`}</div>
       <div style={{ display: 'flex', width: 110, fontSize: T.body, fontWeight: 700, color: resultColour(g.result) }}>{Math.abs(m) < 10 ? `${m >= 0 ? '+' : '−'}${f2(Math.abs(m))}` : signed(m)}</div>
-      <div style={{ display: 'flex', flex: 1, justifyContent: 'flex-end', fontSize: T.small, color: C.muted }}>{when(g)}{g.weeks > 1 ? ' (two weeks)' : ''}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'flex-end' }}>
+        <div style={{ display: 'flex', fontSize: T.small, color: C.muted, whiteSpace: 'nowrap' }}>{`${g.season} ${g.label}${g.weeks > 1 ? ' (two weeks)' : ''}`}</div>
+        {g.league ? <div style={{ display: 'flex', fontSize: T.micro, color: C.dim, whiteSpace: 'nowrap' }}>{clip(g.league, 30)}</div> : null}
+      </div>
     </div>
   );
 }
 
-function Dot({ r, size = 22 }: { r: 'W' | 'L' | 'T'; size?: number }) {
+export function Dot({ r, size = 22 }: { r: 'W' | 'L' | 'T'; size?: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: size, height: size, borderRadius: size / 2, backgroundColor: resultColour(r), color: C.bg, fontSize: 12, fontWeight: 700, marginLeft: 5, flexShrink: 0 }}>{r}</div>
   );
@@ -346,7 +384,7 @@ export function renderRivalryImage(v: RivalryView, assets: Record<string, string
           </div>
         </div>
       </div>
-      <Footer note={footnote(v.meta)} />
+      {leagueNote(v.meta)}
     </div>,
     rivalryImageHeight(v),
   );
@@ -448,7 +486,7 @@ export function renderLeagueImage(v: LeagueView, assets: Record<string, string |
           ))}
         </div>
       </div>
-      <Footer note={footnote(v.meta)} />
+      {leagueNote(v.meta)}
     </div>,
     leagueImageHeight(v),
   );
@@ -516,7 +554,7 @@ export function renderCareerImage(v: CareerView, assets: Record<string, string |
           </div>
         ) : null}
       </div>
-      <Footer note={footnote(v.meta)} />
+      {leagueNote(v.meta)}
     </div>,
     careerImageHeight(v),
   );

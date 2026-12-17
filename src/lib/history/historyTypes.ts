@@ -3,8 +3,13 @@
  * type-imports these, and a runtime import here would drag site modules into the bot's build.
  */
 
-/** A head-to-head game in a league's history, between two managers keyed by Sleeper user id. */
-export type HistoryKind = 'regular' | 'playoff' | 'placement' | 'consolation';
+/**
+ * A game in a league's history, between two managers keyed by Sleeper user id. A `forfeit` is a
+ * game one side scored 0 in: an empty or abandoned roster, a team already chopped in a guillotine
+ * run by hand, or a result the commissioner forced (a 999–0). Sleeper's standings count it; a
+ * rivalry does not, because nobody played.
+ */
+export type HistoryKind = 'regular' | 'playoff' | 'placement' | 'consolation' | 'forfeit';
 
 export type HistoryGame = {
   season: string;
@@ -20,6 +25,8 @@ export type HistoryGame = {
   pb: number;
   /** Null for a tie. */
   winner: string | null;
+  /** The league's name, set only when several leagues' games are pooled (the cross-league views). */
+  league?: string;
 };
 
 export type Record3 = { w: number; l: number; t: number };
@@ -79,6 +86,7 @@ export type GameRef = {
   them: number;
   result: 'W' | 'L' | 'T';
   opponent: string;
+  league?: string;
 };
 
 export type HistoryMeta = {
@@ -89,6 +97,8 @@ export type HistoryMeta = {
   last: string;
   /** Consolation and placement games left out of the head-to-head numbers. */
   excluded: number;
+  /** Games one side scored 0 in, also left out. */
+  forfeits: number;
   /** Seasons that also played the median, whose median games are not head-to-head. */
   medianSeasons: string[];
   /** Seasons with no head-to-head at all. */
@@ -210,4 +220,88 @@ export type CareerView = {
   ownedBy: { person: HistoryPerson; record: Record3 } | null;
 };
 
-export type HistoryView = MatrixView | RivalryView | LeagueView | CareerView;
+// ------------------------------------------------------------ across every league
+
+/**
+ * A league that has stopped: `ended` when neither manager's list has a later season of it (it
+ * was not renewed, or both left), `left` when one of them is still in it and the other is not.
+ */
+export type SharedLeagueStatus = 'active' | 'ended' | 'left';
+
+/** One league (every season of it that counts) in a cross-league view. */
+export type CrossLeagueRow = {
+  /** The newest counted season's league id, for a link. */
+  leagueId: string;
+  name: string;
+  first: string;
+  last: string;
+  seasons: number;
+  status: SharedLeagueStatus;
+  /** Head-to-head: the pair against each other, or the one manager against everyone. */
+  record: Record3;
+  playoffs: Record3;
+  titles: number;
+  /** The opponent's titles in the same seasons; 0 in the one-manager view. */
+  oppTitles: number;
+  /** False when every season was a guillotine. */
+  headToHead: boolean;
+};
+
+export type CrossMeta = {
+  leagues: number;
+  /** League-seasons: two leagues in the same year are two. */
+  seasons: number;
+  first: string;
+  last: string;
+  excluded: number;
+  forfeits: number;
+  medianSeasons: number;
+  guillotineSeasons: number;
+  /** Leagues no longer running for both. */
+  ended: number;
+};
+
+/** Two managers across every league they have both had a team in. */
+export type CrossRivalryView = Omit<RivalryView, 'view' | 'meta'> & {
+  view: 'xrivalry';
+  meta: CrossMeta;
+  /** Most meetings first. */
+  leagues: CrossLeagueRow[];
+};
+
+export type RivalRow = {
+  person: HistoryPerson;
+  meetings: number;
+  record: Record3;
+  pct: number;
+  /** Average points margin a meeting, from the caller's side. */
+  margin: number;
+  leagues: number;
+};
+
+/** One manager across every league they have had a team in, and who they have met most. */
+export type RivalsView = {
+  view: 'rivals';
+  meta: CrossMeta;
+  who: HistoryPerson;
+  all: Record3;
+  regular: Record3;
+  playoffs: Record3;
+  titles: number;
+  finals: number;
+  playoffsMade: number;
+  playoffSeasons: number;
+  pointsPerGame: number;
+  /** Most meetings first, then win %. Capped; `opponents` is the full count. */
+  rivals: RivalRow[];
+  opponents: number;
+  /** The best and worst record over at least MIN_RIVAL_MEETINGS. */
+  best: RivalRow | null;
+  worst: RivalRow | null;
+  /** Most seasons first. */
+  leagues: CrossLeagueRow[];
+  /** Newest first. */
+  titleSeasons: { season: string; league: string }[];
+};
+
+export type HistoryView = MatrixView | RivalryView | LeagueView | CareerView | CrossRivalryView | RivalsView;

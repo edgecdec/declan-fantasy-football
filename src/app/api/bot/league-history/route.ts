@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireBot } from '@/lib/betting/botApi';
-import { loadHistoryLeagues, loadHistoryManagers, loadHistoryView } from '@/lib/history/historyData';
+import { loadCrossView, loadHistoryLeagues, loadHistoryManagers, loadHistoryOpponents, loadHistoryView } from '@/lib/history/historyData';
 import { parseHistoryRequest } from '@/lib/history/historyRequest';
 
 export const dynamic = 'force-dynamic';
@@ -8,8 +8,10 @@ export const dynamic = 'force-dynamic';
 /**
  * A league's all-time history (not betting history, which is /api/bot/history): `?leagueId=` and
  * `view=matrix|rivalry|league|career`, the caller as `username` or `discordUserId`, and for a
- * rivalry `opponent` (a Sleeper user id or name). `view=managers` and `view=leagues` feed the
- * bot's autocompletes. Bot-secret only; see historyData.ts.
+ * rivalry `opponent` (a Sleeper user id or name). With no league, `view=rivals` (one manager across
+ * every league) and `view=xrivalry` (two across every league they shared, `opponent` a Sleeper user
+ * id or username). `view=managers`, `view=leagues` and `view=opponents` feed the bot's
+ * autocompletes. Bot-secret only; see historyData.ts.
  */
 export async function GET(request: Request) {
   const denied = requireBot(request);
@@ -21,8 +23,16 @@ export async function GET(request: Request) {
     const { status, body } = await loadHistoryLeagues(req.who);
     return status === 200 ? NextResponse.json({ ok: true, ...body }) : NextResponse.json(body, { status });
   }
+  if (req.view === 'opponents') {
+    const { status, body } = await loadHistoryOpponents(req.who);
+    return status === 200 ? NextResponse.json({ ok: true, ...body }) : NextResponse.json(body, { status });
+  }
   if (req.view === 'managers') {
     return NextResponse.json({ ok: true, managers: await loadHistoryManagers(req.leagueId) });
+  }
+  if (req.view === 'rivals' || req.view === 'xrivalry') {
+    const { status, body } = await loadCrossView(req.view, req.who, req.opponent);
+    return status === 200 ? NextResponse.json({ ok: true, ...body }) : NextResponse.json(body, { status });
   }
   const { status, body } = await loadHistoryView(req.leagueId, req.view, req.who, req.opponent);
   if (status !== 200) return NextResponse.json(body, { status });

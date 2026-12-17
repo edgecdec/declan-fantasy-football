@@ -54,6 +54,8 @@ data/*.db-shm
 # Nightly ledger snapshots. The data/*.db* rules above only match files directly in
 # data/, not in a subdirectory, so these need their own line.
 data/backups/
+# /history's per-season cache: re-fetchable from Sleeper, rebuilt on demand.
+data/history-cache/
 
 # ralph
 .ralph/.server-env

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireBot } from '@/lib/betting/botApi';
 import { fetchImages } from '@/lib/betting/imageAssets';
-import { loadHistoryView } from '@/lib/history/historyData';
+import { crossRivalryAssetUrls, renderCrossRivalryImage, renderRivalsImage, rivalsAssetUrls } from '@/lib/history/historyCrossImage';
+import { loadCrossView, loadHistoryView } from '@/lib/history/historyData';
 import {
   careerAssetUrls, leagueAssetUrls, renderCareerImage, renderLeagueImage, renderMatrixImage, renderRivalryImage, rivalryAssetUrls,
 } from '@/lib/history/historyImage';
@@ -19,8 +20,15 @@ export async function GET(request: Request) {
   if (denied) return denied;
   const req = parseHistoryRequest(new URL(request.url).searchParams);
   if (!req.ok) return NextResponse.json({ ok: false, error: req.error }, { status: 400 });
-  if (req.view === 'managers' || req.view === 'leagues') {
+  if (req.view === 'managers' || req.view === 'leagues' || req.view === 'opponents') {
     return NextResponse.json({ ok: false, error: 'That view has no picture.' }, { status: 400 });
+  }
+  if (req.view === 'rivals' || req.view === 'xrivalry') {
+    const { status, body } = await loadCrossView(req.view, req.who, req.opponent);
+    if (status !== 200) return NextResponse.json(body, { status });
+    return body.view === 'rivals'
+      ? renderRivalsImage(body, await fetchImages(rivalsAssetUrls(body)))
+      : renderCrossRivalryImage(body, await fetchImages(crossRivalryAssetUrls(body)));
   }
   const { status, body } = await loadHistoryView(req.leagueId, req.view, req.who, req.opponent);
   if (status !== 200) return NextResponse.json(body, { status });

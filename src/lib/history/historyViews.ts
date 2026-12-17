@@ -13,6 +13,8 @@ import type {
  */
 
 const HEAD_TO_HEAD = new Set(['regular', 'playoff']);
+/** Regular season or the championship bracket: the games every head-to-head number counts. */
+export const isHeadToHead = (g: { kind: string }) => HEAD_TO_HEAD.has(g.kind);
 /** Meetings before "owns" / "owned by" means anything. */
 const MIN_RIVALRY_GAMES = 3;
 
@@ -47,6 +49,7 @@ export function perspective(g: HistoryGame, who: string): GameRef {
     them: mine ? g.pb : g.pa,
     result: g.winner === null ? 'T' : g.winner === who ? 'W' : 'L',
     opponent: mine ? g.b : g.a,
+    ...(g.league ? { league: g.league } : {}),
   };
 }
 
@@ -70,14 +73,18 @@ export function longestRun(refs: GameRef[], result: 'W' | 'L'): number {
   return best;
 }
 
-function meta(d: LeagueHistoryData, excluded: number): HistoryMeta {
+const isSide = (g: { kind: string }) => g.kind === 'placement' || g.kind === 'consolation';
+const isForfeit = (g: { kind: string }) => g.kind === 'forfeit';
+
+function meta(d: LeagueHistoryData, games: { kind: string }[]): HistoryMeta {
   return {
     leagueId: d.leagueId,
     leagueName: d.name,
     seasons: d.seasons.length,
     first: d.seasons[0]?.season ?? '',
     last: d.seasons[d.seasons.length - 1]?.season ?? '',
-    excluded,
+    excluded: games.filter(isSide).length,
+    forfeits: games.filter(isForfeit).length,
     medianSeasons: d.seasons.filter(s => s.median && !s.guillotine).map(s => s.season),
     guillotineSeasons: d.seasons.filter(s => s.guillotine).map(s => s.season),
   };
@@ -155,7 +162,7 @@ export function matrixView(d: LeagueHistoryData, who: string | null): MatrixView
   }
   return {
     view: 'matrix',
-    meta: meta(d, d.games.length - h2h.length),
+    meta: meta(d, d.games),
     who: who && index.has(who) ? person(d, who) : null,
     managers,
     cells,
@@ -165,7 +172,7 @@ export function matrixView(d: LeagueHistoryData, who: string | null): MatrixView
 export function rivalryView(d: LeagueHistoryData, who: string, opp: string): RivalryView {
   const meetings = d.games.filter(g => involves(g, who) && involves(g, opp)).map(g => perspective(g, who));
   const games = meetings.filter(g => HEAD_TO_HEAD.has(g.kind));
-  const side = meetings.filter(g => !HEAD_TO_HEAD.has(g.kind));
+  const side = meetings.filter(isSide);
   const margin = (g: GameRef) => g.us - g.them;
   const pick = (list: GameRef[], better: (x: GameRef, y: GameRef) => boolean) =>
     list.reduce<GameRef | null>((best, g) => (best === null || better(g, best) ? g : best), null);
@@ -173,7 +180,7 @@ export function rivalryView(d: LeagueHistoryData, who: string, opp: string): Riv
   const seasons = [...new Set(games.map(g => g.season))];
   return {
     view: 'rivalry',
-    meta: meta(d, side.length),
+    meta: meta(d, meetings),
     who: person(d, who),
     opponent: person(d, opp),
     all: recordOf(games),
@@ -276,7 +283,7 @@ export function leagueView(d: LeagueHistoryData, who: string | null): LeagueView
     .sort((a, b) => b.titles - a.titles || b.finals - a.finals || a.person.name.localeCompare(b.person.name));
   return {
     view: 'league',
-    meta: meta(d, d.games.filter(g => !HEAD_TO_HEAD.has(g.kind)).length),
+    meta: meta(d, d.games),
     who: who && playedIn(d, who) ? person(d, who) : null,
     champions,
     titles,
@@ -311,7 +318,7 @@ export function careerView(d: LeagueHistoryData, who: string): CareerView {
   const titles = d.seasons.filter(s => s.champion === who).length;
   return {
     view: 'career',
-    meta: meta(d, mine.length - h2h.length),
+    meta: meta(d, mine),
     who: person(d, who),
     all: recordOf(h2h),
     regular: recordOf(regular),

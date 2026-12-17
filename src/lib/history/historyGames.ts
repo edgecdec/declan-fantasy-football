@@ -62,6 +62,8 @@ export type SeasonInput = {
 };
 
 const score = (m: MatchupLike | undefined) => (m ? (m.custom_points ?? m.points ?? 0) : 0);
+/** One side scored nothing: nobody played that side, whatever the standings say. */
+const forfeited = (pa: number, pb: number) => (pa === 0) !== (pb === 0);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Rounds in a bracket, counted from its games. */
@@ -110,7 +112,8 @@ export function seasonGames(s: SeasonInput): HistoryGame[] {
       // A week nobody scored in was not played: a bye week, or a season abandoned early.
       if (pa === 0 && pb === 0) continue;
       const a = owner(x.roster_id)!, b = owner(y.roster_id)!;
-      games.push({ season, week, weeks: 1, kind: 'regular', label: `wk${week}`, a, b, pa, pb, winner: pa > pb ? a : pb > pa ? b : null });
+      const kind = forfeited(pa, pb) ? 'forfeit' : 'regular';
+      games.push({ season, week, weeks: 1, kind, label: `wk${week}`, a, b, pa, pb, winner: pa > pb ? a : pb > pa ? b : null });
     }
   }
 
@@ -138,8 +141,9 @@ export function seasonGames(s: SeasonInput): HistoryGame[] {
       winner = pa > pb ? a : pb > pa ? b : null;
     } else {
       if (m.w == null) return;
-      kind = path.has(m.m) ? 'playoff' : 'placement';
-      label = kind === 'playoff' ? roundLabel(m.r, rounds) : m.p ? `${ordinal(m.p)}-place game` : 'placement game';
+      const onPath = path.has(m.m);
+      label = onPath ? roundLabel(m.r, rounds) : m.p ? `${ordinal(m.p)}-place game` : 'placement game';
+      kind = forfeited(pa, pb) ? 'forfeit' : onPath ? 'playoff' : 'placement';
       // The bracket decides: on a tie Sleeper advances the higher seed.
       winner = owner(m.w);
     }
@@ -193,32 +197,59 @@ export function seasonSummary(s: SeasonInput): HistorySeason {
   };
 }
 
-/** The league's history from its seasons, oldest first. */
-export function buildHistory(seasons: SeasonInput[]): LeagueHistoryData {
-  const ordered = [...seasons].sort((a, b) => a.league.season.localeCompare(b.league.season));
+/**
+ * One season, reduced to what /history keeps: its summary, its finished games and who was in it.
+ * Small (tens of KB), and for a finished season final, so it is what gets cached per season.
+ */
+export type SeasonHistory = {
+  summary: HistorySeason;
+  games: HistoryGame[];
+  /** Every owner key in the season, with that season's name (null for an orphan) and avatar. */
+  owners: Record<string, { name: string | null; avatar: string | null }>;
+};
+
+export function compactSeason(s: SeasonInput): SeasonHistory {
+  const owners: SeasonHistory['owners'] = {};
+  for (const id of Object.values(s.rosterToOwner)) {
+    owners[id] = { name: s.ownerNames[id] || null, avatar: s.avatars?.[id] ?? null };
+  }
+  return { summary: seasonSummary(s), games: seasonGames(s), owners };
+}
+
+/**
+ * Seasons into one history, oldest first. Several leagues' seasons can be merged the same way (the
+ * cross-league views do), which is why games sort by league after season and week.
+ */
+export function mergeSeasons(seasons: SeasonHistory[]): LeagueHistoryData {
+  const ordered = [...seasons].sort((a, b) => a.summary.season.localeCompare(b.summary.season));
   const people: Record<string, HistoryPerson> = {};
   const aliases: Record<string, string[]> = {};
   for (const s of ordered) {
-    for (const id of Object.values(s.rosterToOwner)) {
+    for (const [id, o] of Object.entries(s.owners)) {
       // Later seasons overwrite: the name a manager goes by now.
-      const name = s.ownerNames[id];
-      if (name) {
-        people[id] = { userId: id, name, avatar: s.avatars?.[id] ?? people[id]?.avatar ?? null };
+      if (o.name) {
+        people[id] = { userId: id, name: o.name, avatar: o.avatar ?? people[id]?.avatar ?? null };
         const list = (aliases[id] ??= []);
-        if (!list.includes(name.toLowerCase())) list.push(name.toLowerCase());
+        if (!list.includes(o.name.toLowerCase())) list.push(o.name.toLowerCase());
       } else if (!people[id]) {
         people[id] = { userId: id, name: 'orphan team', avatar: null };
       }
     }
   }
-  const games = ordered.flatMap(seasonGames).sort((x, y) => x.season.localeCompare(y.season) || x.week - y.week);
+  const games = ordered.flatMap(s => s.games)
+    .sort((x, y) => x.season.localeCompare(y.season) || x.week - y.week || (x.league ?? '').localeCompare(y.league ?? ''));
   const latest = ordered[ordered.length - 1];
   return {
-    leagueId: latest?.league.league_id ?? '',
-    name: latest?.league.name ?? '',
-    seasons: ordered.map(seasonSummary),
+    leagueId: latest?.summary.leagueId ?? '',
+    name: latest?.summary.name ?? '',
+    seasons: ordered.map(s => s.summary),
     games,
     people,
     aliases,
   };
+}
+
+/** The league's history from its seasons, oldest first. */
+export function buildHistory(seasons: SeasonInput[]): LeagueHistoryData {
+  return mergeSeasons(seasons.map(compactSeason));
 }
