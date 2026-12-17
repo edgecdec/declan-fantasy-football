@@ -37,6 +37,50 @@ import type { CareerAsset, CareerSide, CareerTrade, CareerTradeData } from '@/ty
 
 const PAGE_SIZE = 15;
 
+/** Owner key -> newest display name, for managers named inside the cards. */
+const NamesContext = React.createContext<Record<string, string>>({});
+
+const UNIT = 'points above an average starter at his position that week, summed over the weeks he started (not raw points)';
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+function signed(n: number): string {
+  return `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
+}
+
+/** "14 starts · +0.2/start": the count behind a total, so it cannot be read as per game. */
+function startsText(value: number, starts: number): string {
+  return starts > 0 ? `${plural(starts, 'start')} · ${signed(value / starts)}/start` : 'no starts';
+}
+
+/** A total with its starts and per-start figure underneath. */
+function EffStarts({ value, starts }: { value: number; starts: number }) {
+  if (starts === 0) return <Eff value={value} dimIfZero />;
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <Eff value={value} />
+      <Typography component="span" variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+        {startsText(value, starts)}
+      </Typography>
+    </Box>
+  );
+}
+
+/** Who ran a side's team after the trade, when that changed: "telekine from 2024". */
+function successors(side: CareerSide, seasons: string[], names: Record<string, string>): string[] {
+  const out: string[] = [];
+  let current = side.ownerId;
+  (side.managers ?? []).forEach((m, i) => {
+    if (m && m !== current) {
+      out.push(`${names[m] ?? 'a new manager'} from ${seasons[i]}`);
+      current = m;
+    }
+  });
+  return out;
+}
+
 function Eff({ value, dimIfZero }: { value: number; dimIfZero?: boolean }) {
   if (dimIfZero && Math.abs(value) < 0.05) {
     return <Typography component="span" variant="body2" color="text.disabled">—</Typography>;
@@ -71,8 +115,9 @@ async function loadDynastyValues(league: SleeperLeague): Promise<DynastyValues |
   return { players: byId, picks: pickValues, source: `FantasyCalc dynasty value (${describeDynastyVariant(variant)})${asOf}` };
 }
 
+const chipSx = { height: 20, fontSize: '0.68rem', ml: 0.5 };
+
 function AssetStatus({ asset, onJump }: { asset: CareerAsset; onJump: (txId: string) => void }) {
-  const chipSx = { height: 20, fontSize: '0.68rem', ml: 0.5 };
   if (asset.kind === 'faab') return null;
   if (asset.pick?.status === 'pending') {
     return <Chip label={asset.stillHeld ? 'pending' : 'pending, traded on'} size="small" variant="outlined" sx={chipSx}
@@ -107,12 +152,26 @@ function AssetStatus({ asset, onJump }: { asset: CareerAsset; onJump: (txId: str
   }
   if (exit.kind === 'left') {
     return (
-      <Tooltip title="This manager left the league and someone else took over the roster, so their value stops here. Production keeps counting." arrow>
-        <Chip label={`manager left · ${at}`} size="small" variant="outlined" sx={chipSx} />
+      <Tooltip title="The team itself left the league (it shrank), so its value stops here. Production keeps counting." arrow>
+        <Chip label={`team left the league · ${at}`} size="small" variant="outlined" sx={chipSx} />
       </Tooltip>
     );
   }
   return <Chip label={`dropped · ${at}`} size="small" variant="outlined" sx={chipSx} />;
+}
+
+function NewManagerChips({ asset }: { asset: CareerAsset }) {
+  const names = React.useContext(NamesContext);
+  return (
+    <>
+      {(asset.newManagers ?? []).map((m) => (
+        <Tooltip key={m.season} arrow
+          title={`${names[m.ownerId] ?? 'A new manager'} took this team over in ${m.season} with him still on it. The trade was with the team, so his results there keep counting for this side.`}>
+          <Chip label={`new manager from ${m.season}`} size="small" color="warning" variant="outlined" sx={chipSx} />
+        </Tooltip>
+      ))}
+    </>
+  );
 }
 
 function assetLabel(a: CareerAsset): React.ReactNode {
@@ -143,6 +202,7 @@ function SideTable({ side, trade, onJump, valueSource }: {
           <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
             <span>{assetLabel(a)}</span>
             <AssetStatus asset={a} onJump={onJump} />
+            <NewManagerChips asset={a} />
           </Box>
         ),
       },
@@ -160,23 +220,28 @@ function SideTable({ side, trade, onJump, valueSource }: {
         id: `season_${season}`,
         label: season,
         numeric: true,
-        tooltip: `${season}: points above the league's positional average in weeks he started for ${side.username}.`,
+        tooltip: `${season}, pts above avg starter: ${UNIT}, for this team.`,
         sortValue: (a) => a.bySeason[i]?.value ?? 0,
-        render: (a) => <Eff value={a.bySeason[i]?.value ?? 0} dimIfZero={(a.bySeason[i]?.weeksForReceiver ?? 0) === 0} />,
+        render: (a) => {
+          const line = a.bySeason[i];
+          const starts = line?.weeksForReceiver ?? 0;
+          const cell = <Eff value={line?.value ?? 0} dimIfZero={starts === 0} />;
+          return starts > 0 ? <Tooltip title={startsText(line!.value, starts)} arrow><span>{cell}</span></Tooltip> : cell;
+        },
       })),
       {
         id: 'value',
         label: 'Career',
         numeric: true,
-        tooltip: `Value to ${side.username}: points above positional average while they started him, from the trade until they traded or dropped him.`,
-        render: (a) => <Eff value={a.value} dimIfZero={a.weeksForReceiver === 0} />,
+        tooltip: `Pts above avg starter, career: ${UNIT}, while this team had him: from the trade until it traded or dropped him.`,
+        render: (a) => <EffStarts value={a.value} starts={a.weeksForReceiver} />,
       },
       {
         id: 'production',
         label: 'Production',
         numeric: true,
         tooltip: 'The same measure for whoever started him, from the trade to today. Higher than Career when he kept scoring after leaving.',
-        render: (a) => <Eff value={a.production} dimIfZero={a.weeksStarted === 0} />,
+        render: (a) => <EffStarts value={a.production} starts={a.weeksStarted} />,
       },
     ];
     if (valueSource) {
@@ -192,10 +257,20 @@ function SideTable({ side, trade, onJump, valueSource }: {
     }
     return cols;
   }, [trade.seasons, side.username, onJump, valueSource]);
+  const names = React.useContext(NamesContext);
+  const later = successors(side, trade.seasons, names);
+  const starts = side.assets.reduce((n, a) => n + a.weeksForReceiver, 0);
 
   return (
     <Box sx={{ mb: 1 }}>
-      <Typography variant="subtitle2" fontWeight="bold" gutterBottom>{side.username} received:</Typography>
+      <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+        {side.username} received:
+        {later.length > 0 && (
+          <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1, fontWeight: 'normal' }}>
+            (team run by {later.join(', then ')}; still this side&apos;s trade)
+          </Typography>
+        )}
+      </Typography>
       <DataTable
         data={side.assets}
         columns={columns}
@@ -208,15 +283,15 @@ function SideTable({ side, trade, onJump, valueSource }: {
           <Box sx={{ pl: 1 }}>
             {a.bySeason.map((l) => (
               <Typography key={l.season} variant="body2" color="text.secondary">
-                {l.season}: <Eff value={l.value} /> for {side.username} in {l.weeksForReceiver} start{l.weeksForReceiver === 1 ? '' : 's'}
-                {' · '}<Eff value={l.production} /> by anyone in {l.weeksStarted} start{l.weeksStarted === 1 ? '' : 's'}
+                {l.season}: <Eff value={l.value} /> pts above avg starter for this team ({startsText(l.value, l.weeksForReceiver)})
+                {' · '}<Eff value={l.production} /> by anyone ({startsText(l.production, l.weeksStarted)})
               </Typography>
             ))}
           </Box>
         ))}
       />
       <Typography variant="body2" sx={{ textAlign: 'right' }}>
-        Career value <Eff value={side.value} /> · Production <Eff value={side.production} />
+        Career value <Eff value={side.value} /> pts above avg starter{starts > 0 ? ` over ${plural(starts, 'start')}` : ''} · Production <Eff value={side.production} />
         {side.dynastyValue !== undefined && side.dynastyValue > 0 && <> · Still held today: {side.dynastyValue.toLocaleString()}</>}
       </Typography>
     </Box>
@@ -224,6 +299,8 @@ function SideTable({ side, trade, onJump, valueSource }: {
 }
 
 function Verdict({ trade }: { trade: CareerTrade }) {
+  const names = React.useContext(NamesContext);
+  const who = (side: CareerSide) => (successors(side, trade.seasons, names).length > 0 ? `${side.username}'s team` : side.username);
   const seasons = `${trade.seasonsPlayed} season${trade.seasonsPlayed === 1 ? '' : 's'}`;
   if (trade.seasonsPlayed === 0) {
     return <Typography variant="body2" color="text.secondary" align="center">No weeks scored since this trade yet.</Typography>;
@@ -234,14 +311,14 @@ function Verdict({ trade }: { trade: CareerTrade }) {
     <Box sx={{ textAlign: 'center', mt: 1 }}>
       {v.winner !== null ? (
         <Typography variant="body2" sx={{ color: 'success.main', fontWeight: 'bold' }}>
-          🏆 {trade.sides[v.winner].username} won this trade by <Eff value={v.margin} /> pts over {seasons}
+          🏆 {who(trade.sides[v.winner])} won this trade by <Eff value={v.margin} /> pts above avg starter over {seasons}
         </Typography>
       ) : (
         <Typography variant="body2" color="text.secondary">Even trade over {seasons}</Typography>
       )}
       {(p.winner !== v.winner) && (
         <Typography variant="caption" color="text.secondary" component="div">
-          By production, whoever started them: {p.winner !== null ? <>{trade.sides[p.winner].username}&apos;s side by <Eff value={p.margin} /></> : 'even'}
+          By production, whoever started them: {p.winner !== null ? <>{who(trade.sides[p.winner])}&apos;s side by <Eff value={p.margin} /></> : 'even'}
         </Typography>
       )}
     </Box>
@@ -275,7 +352,7 @@ const LEADER_COLUMNS: Column<CareerManagerRow>[] = [
   { id: 'lost', label: 'Lost', numeric: true },
   {
     id: 'netValue', label: 'Net career value', numeric: true,
-    tooltip: 'Over every trade: what the manager got out of it minus what the best other side got, in points above positional average.',
+    tooltip: 'Over every trade: what the manager got out of it minus what the best other side got, in points above an average starter. A manager who took a team over answers for the seasons they ran it.',
     render: (r) => <Eff value={r.netValue} />,
   },
   {
@@ -354,9 +431,10 @@ export default function CareerTradeView({ league }: { league: SleeperLeague }) {
     );
   }
 
+  const ownerNames = data.ownerNames;
   const span = data.seasons.length > 1 ? `${data.seasons[0]}–${data.seasons[data.seasons.length - 1]}` : data.seasons[0];
   return (
-    <>
+    <NamesContext.Provider value={ownerNames}>
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography variant="body2">
           <MuiLink href={leagueUrl(league.league_id)} target="_blank" rel="noopener noreferrer">{data.leagueName}</MuiLink>
@@ -364,8 +442,10 @@ export default function CareerTradeView({ league }: { league: SleeperLeague }) {
           {data.through ? ` through ${data.through.season} Week ${data.through.week}.` : '.'}
         </Typography>
         <Typography variant="caption" color="text.secondary" component="div">
-          Points are above the league&apos;s positional average for the week. <b>Career</b> counts weeks the receiving manager started him,
-          until they traded or dropped him. <b>Production</b> counts whoever started him. A future pick counts as the player drafted with it.
+          Every number is <b>points above an average starter</b> at his position that week, summed over the weeks he started: not raw
+          points, and not per game (+2.3 over 14 starts is +0.2 a start). <b>Career</b> counts the weeks the receiving team started him,
+          until it traded or dropped him; trades are between teams, so a team that changed managers keeps its trades.
+          <b> Production</b> counts whoever started him. A future pick counts as the player drafted with it.
           {values ? <> <b>Value today</b> is {values.source}: a trade value, shown apart and never added to points.</> : null}
         </Typography>
       </Paper>
@@ -374,6 +454,10 @@ export default function CareerTradeView({ league }: { league: SleeperLeague }) {
         <Box sx={{ mb: 2 }}>
           <Typography variant="h6" gutterBottom>Career trade record</Typography>
           <DataTable data={leaders} columns={LEADER_COLUMNS} keyField="ownerId" defaultSortBy="netValue" defaultSortOrder="desc" minWidth={560} />
+          <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
+            A team that changed managers splits its trades by ownership: each manager is credited with the seasons they ran the roster,
+            against the other side over the same seasons. The manager who made a trade always has it on their record.
+          </Typography>
         </Box>
       )}
 
@@ -401,6 +485,6 @@ export default function CareerTradeView({ league }: { league: SleeperLeague }) {
           </Button>
         </Box>
       )}
-    </>
+    </NamesContext.Provider>
   );
 }

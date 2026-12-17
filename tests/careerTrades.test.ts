@@ -7,6 +7,7 @@ import {
   CareerSeasonInput,
   CareerTradeInput,
   attachDynastyValues,
+  buildTeams,
   careerManagerStats,
   evaluateCareerTrades,
   isCareerLeague,
@@ -149,19 +150,60 @@ test('a dropped player stops counting for the manager who dropped him, even if s
   assert.deepEqual(x.exit, { kind: 'dropped', season: '2024', week: 2 });
 });
 
-test('a manager who leaves the league stops counting there, and the exit says they left rather than dropped him', () => {
-  // Alice leaves after 2024; erin takes over roster 1 with X still on it.
+test('a team that changes managers keeps the trade: the new manager inherits the player and his value keeps counting', () => {
+  // Alice leaves after 2024; erin takes over roster 1 with X still on it. The trade was with
+  // the team, so X's 2025 weeks are still this side's.
   const onRoster1 = [{ r: 1, start: ['X'] }, { r: 2 }];
   const seasons = [
     season('2024', [onRoster1, onRoster1], OWNERS),
     season('2025', [onRoster1, onRoster1], { ...OWNERS, 1: 'erin' }),
   ];
   const [t] = run(seasons, [trade('T1', '2024', 1, 1000, [side(1, 'alice', { players: ['X'] }), side(2, 'bob', {})])], { erin: ['X'] });
-  const x = t.sides[0].assets[0];
-  assert.deepEqual(x.bySeason.map((l) => l.value), [20, 0]);
-  assert.deepEqual(x.bySeason.map((l) => l.production), [20, 20]);
-  assert.equal(x.stillHeld, false);
-  assert.deepEqual(x.exit, { kind: 'left', season: '2025', week: 1 });
+  const aliceSide = t.sides[0];
+  const x = aliceSide.assets[0];
+  assert.deepEqual(x.bySeason.map((l) => l.value), [20, 20]);
+  assert.equal(x.weeksForReceiver, 4);
+  assert.equal(x.stillHeld, true);
+  assert.equal(x.exit, undefined);
+  assert.deepEqual(x.newManagers, [{ season: '2025', ownerId: 'erin' }]);
+  assert.equal(aliceSide.ownerId, 'alice');
+  assert.deepEqual(aliceSide.managers, ['alice', 'erin']);
+
+  // The record splits the side by who ran the team: alice answers for 2024, erin for 2025.
+  const rows = careerManagerStats([t], { alice: 'Alice', bob: 'Bob', erin: 'Erin' });
+  const by = Object.fromEntries(rows.map((r) => [r.username, [r.trades, r.won, r.lost, r.netValue]]));
+  assert.deepEqual(by, { Alice: [1, 1, 0, 20], Erin: [1, 1, 0, 20], Bob: [1, 0, 1, -40] });
+});
+
+test('a new manager who releases the player, or a team that leaves the league, ends the holding', () => {
+  const trades = [trade('T1', '2024', 1, 1000, [side(1, 'alice', { players: ['X'] }), side(2, 'bob', {})])];
+  const y2024 = season('2024', [[{ r: 1, start: ['X'] }, { r: 2 }]], OWNERS);
+
+  // erin takes roster 1 over without X (he went to carol): a drop, at 2025 week 1.
+  const released = run([y2024, season('2025', [[{ r: 3, start: ['X'] }, { r: 1 }, { r: 2 }]], { ...OWNERS, 1: 'erin' })], trades);
+  assert.deepEqual(released[0].sides[0].assets[0].exit, { kind: 'dropped', season: '2025', week: 1 });
+  assert.equal(released[0].sides[0].assets[0].newManagers, undefined);
+
+  // The league shrinks and roster 1 is gone: the team left.
+  const { 1: _gone, ...shrunk } = OWNERS;
+  assert.equal(_gone, 'alice');
+  const folded = run([y2024, season('2025', [[{ r: 3, start: ['X'] }, { r: 2 }]], shrunk)], trades);
+  assert.deepEqual(folded[0].sides[0].assets[0].exit, { kind: 'left', season: '2025', week: 1 });
+  assert.deepEqual(folded[0].sides[0].managers, ['alice', null]);
+});
+
+test('teams: a staying manager keeps their team whatever its roster id; a newcomer inherits an abandoned roster', () => {
+  const { teamOf, managerOf } = buildTeams([
+    { rosterToOwner: { 1: 'alice', 2: 'bob', 3: 'carol' } },
+    // alice and bob swap roster ids; carol leaves and erin takes roster 3; frank is new (4).
+    { rosterToOwner: { 1: 'bob', 2: 'alice', 3: 'erin', 4: 'frank' } },
+    // erin leaves too and roster 3 is orphaned: still the same team.
+    { rosterToOwner: { 1: 'bob', 2: 'alice', 3: 'roster:3', 4: 'frank' } },
+  ]);
+  assert.deepEqual(teamOf[1], { 1: 'bob', 2: 'alice', 3: 'carol', 4: 'frank' });
+  assert.deepEqual(teamOf[2], { 1: 'bob', 2: 'alice', 3: 'carol', 4: 'frank' });
+  assert.equal(managerOf[1].get('carol'), 'erin');
+  assert.equal(managerOf[2].get('carol'), 'roster:3');
 });
 
 test('the trade week counts only when the receiver had him; a week he was still the sender\'s is not the receiver\'s', () => {
@@ -418,33 +460,95 @@ test('the loader walks the chain to its \'0\' end, credits a future pick with th
   near(t.verdict.margin, 5);
 });
 
-test('the single-season evaluator is unchanged for a redraft league: weeks after the trade week, trade season only', async () => {
-  const L = '9100';
+/** A two-team redraft league: Alice (roster 1) and Bob (roster 2), one QB each. */
+function redraftRoutes(L: string, opts: {
+  state: Record<string, unknown>;
+  settings?: Record<string, unknown>;
+  bracket?: { r: number; m: number }[];
+  trade: { leg: number; created: number };
+  weeks: [number, number][][];
+}): Routes {
   const routes: Routes = {
-    '/state/nfl': { season: '2026', season_type: 'regular', week: 4, previous_season: '2025', league_season: '2026', leg: 4 },
-    [`/league/${L}`]: { league_id: L, name: 'Redraft', season: '2026', status: 'in_season', total_rosters: 2, sport: 'nfl', settings: { type: 0, playoff_week_start: 15 } },
+    '/state/nfl': opts.state,
+    [`/league/${L}`]: { league_id: L, name: 'Redraft', season: '2026', status: 'in_season', total_rosters: 2, sport: 'nfl', settings: { type: 0, playoff_week_start: 15, ...opts.settings } },
     [`/league/${L}/users`]: [{ user_id: 'ua', display_name: 'Alice' }, { user_id: 'ub', display_name: 'Bob' }],
     [`/league/${L}/rosters`]: [
       { roster_id: 1, owner_id: 'ua', players: [MAHOMES], settings: {} },
       { roster_id: 2, owner_id: 'ub', players: [LAMAR], settings: {} },
     ],
-    [`/league/${L}/winners_bracket`]: [],
+    [`/league/${L}/winners_bracket`]: opts.bracket ?? [],
     [`/league/${L}/drafts`]: [],
-    [`/league/${L}/transactions/1`]: [{
-      transaction_id: 'R1', type: 'trade', status: 'complete', leg: 1, created: 1000, roster_ids: [1, 2],
+    [`/league/${L}/transactions/${opts.trade.leg}`]: [{
+      transaction_id: 'R1', type: 'trade', status: 'complete', leg: opts.trade.leg, created: opts.trade.created, roster_ids: [1, 2],
       adds: { [MAHOMES]: 1, [LAMAR]: 2 }, drops: { [MAHOMES]: 2, [LAMAR]: 1 }, draft_picks: [], waiver_budget: [],
     }],
-    [`/league/${L}/matchups/1`]: realWeek([{ r: 1, start: [[MAHOMES, 99]] }, { r: 2, start: [[LAMAR, 0]] }]),
-    [`/league/${L}/matchups/2`]: realWeek([{ r: 1, start: [[MAHOMES, 30]] }, { r: 2, start: [[LAMAR, 20]] }]),
-    [`/league/${L}/matchups/3`]: realWeek([{ r: 1, start: [[MAHOMES, 30]] }, { r: 2, start: [[LAMAR, 20]] }]),
   };
-  const result = await withSleeper(routes, () => evaluateTradeEfficiency(L, '2026'));
-  assert.equal(result.trades.length, 1);
+  // weeks[i] = [[roster holding Mahomes, his points], [roster holding Lamar, his points]]
+  opts.weeks.forEach(([[rm, pm], [rl, pl]], i) => {
+    routes[`/league/${L}/matchups/${i + 1}`] = rm === rl
+      ? realWeek([{ r: rm, start: [[MAHOMES, pm], [LAMAR, pl]] }, { r: 3 - rm, start: [] }])
+      : realWeek([{ r: rm, start: [[MAHOMES, pm]] }, { r: rl, start: [[LAMAR, pl]] }]);
+  });
+  return routes;
+}
+
+const MIDSEASON = { season: '2026', season_type: 'regular', week: 4, previous_season: '2025', league_season: '2026', leg: 4 };
+
+test('single season: an offseason trade, filed under week 1, counts week 1', async () => {
+  // Mahomes 30 v Lamar 20 every week, so the QB average is 25: Mahomes +5, Lamar -5 a week.
+  const routes = redraftRoutes('9100', {
+    state: MIDSEASON,
+    trade: { leg: 1, created: Date.UTC(2026, 7, 20) },
+    weeks: [[[1, 30], [2, 20]], [[1, 30], [2, 20]], [[1, 30], [2, 20]]],
+  });
+  const result = await withSleeper(routes, () => evaluateTradeEfficiency('9100', '2026'));
   const [a, b] = result.trades[0].sides;
-  // Week 1 (the trade week) is excluded, as it always has been; weeks 2-3, QB avg 25.
   assert.equal(a.username, 'Alice');
-  assert.deepEqual(a.players.map((p) => [p.name, p.weeksStarted, p.totalEfficiency, p.totalSeasonEfficiency]), [['Patrick Mahomes', 2, 10, 10]]);
-  assert.deepEqual(b.players.map((p) => [p.name, p.weeksStarted, p.totalEfficiency]), [['Lamar Jackson', 2, -10]]);
-  assert.equal(a.totalEfficiency, 10);
-  assert.equal(b.totalEfficiency, -10);
+  // Weeks 1-3. The old view skipped week 1 and showed 2 starts, +10.
+  assert.deepEqual(a.players.map((p) => [p.name, p.weeksStarted, p.totalEfficiency, p.totalSeasonEfficiency]), [['Patrick Mahomes', 3, 15, 15]]);
+  assert.deepEqual(b.players.map((p) => [p.name, p.weeksStarted, p.totalEfficiency]), [['Lamar Jackson', 3, -15]]);
+  assert.equal(a.totalEfficiency, 15);
+  assert.equal(b.totalEfficiency, -15);
+});
+
+test('single season: a trade made after the player\'s game does not credit the receiver that week', async () => {
+  // Filed under week 2 (accepted on the Tuesday), so week 2's rows still have each QB on the
+  // team that sent him: Mahomes scored his 30 for Bob. Only week 3 belongs to the trade.
+  const routes = redraftRoutes('9101', {
+    state: MIDSEASON,
+    trade: { leg: 2, created: Date.UTC(2026, 8, 22) },
+    weeks: [[[2, 30], [1, 20]], [[2, 30], [1, 20]], [[1, 30], [2, 20]]],
+  });
+  const result = await withSleeper(routes, () => evaluateTradeEfficiency('9101', '2026'));
+  const [a, b] = result.trades[0].sides;
+  assert.deepEqual(a.players.map((p) => [p.weeksStarted, p.totalEfficiency, p.totalSeasonEfficiency, p.totalSeasonWeeksStarted]), [[1, 5, 5, 1]]);
+  assert.deepEqual(b.players.map((p) => [p.weeksStarted, p.totalEfficiency]), [[1, -5]]);
+});
+
+test('single season: a trade made before the player\'s game counts its own week', async () => {
+  // Filed under week 2 but made before kickoff: week 2's rows already have the new owners.
+  const routes = redraftRoutes('9102', {
+    state: MIDSEASON,
+    trade: { leg: 2, created: Date.UTC(2026, 8, 17) },
+    weeks: [[[2, 30], [1, 20]], [[1, 30], [2, 20]], [[1, 30], [2, 20]]],
+  });
+  const result = await withSleeper(routes, () => evaluateTradeEfficiency('9102', '2026'));
+  assert.deepEqual(result.trades[0].sides[0].players.map((p) => [p.weeksStarted, p.totalEfficiency]), [[2, 10]]);
+});
+
+test('single season: a two-week final counts both of its weeks', async () => {
+  // Playoffs from week 3, two rounds, the final over weeks 4-5 (playoff_round_type 1). The old
+  // view ended at start + rounds - 1 = week 4 and lost the final's second week.
+  const week: [number, number][] = [[1, 30], [2, 20]];
+  const routes = redraftRoutes('9103', {
+    state: { season: '2027', season_type: 'pre', week: 0, previous_season: '2026', league_season: '2027', leg: 0 },
+    settings: { playoff_week_start: 3, playoff_round_type: 1, last_scored_leg: 5 },
+    bracket: [{ r: 1, m: 1 }, { r: 2, m: 2 }],
+    trade: { leg: 2, created: Date.UTC(2026, 8, 17) },
+    weeks: [[[2, 30], [1, 20]], week, week, week, week],
+  });
+  const result = await withSleeper(routes, () => evaluateTradeEfficiency('9103', '2026'));
+  const mahomes = result.trades[0].sides[0].players[0];
+  assert.deepEqual(mahomes.weeklyBreakdown.map((w) => w.week), [2, 3, 4, 5]);
+  near(mahomes.totalEfficiency, 20);
 });

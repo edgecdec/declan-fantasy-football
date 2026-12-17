@@ -88,8 +88,9 @@ export type CareerSeasonLine = {
 
 export type CareerExit = {
   /**
-   * traded = moved on in a later trade (see transactionId); left = the manager left the league
-   * and someone else took over the roster; dropped = left the roster any other way.
+   * traded = moved on in a later trade (see transactionId); left = the receiving TEAM itself
+   * left the league (the league shrank); dropped = off the team's roster any other way,
+   * including a release when the team changed managers.
    */
   kind: 'traded' | 'left' | 'dropped';
   season: string;
@@ -129,17 +130,28 @@ export type CareerAsset = {
   production: number;
   weeksForReceiver: number;
   weeksStarted: number;
-  /** Still on the receiving manager's roster today (a pending pick: still his). */
+  /** Still on the receiving team's roster today (a pending pick: still its). */
   stillHeld: boolean;
   exit?: CareerExit;
+  /**
+   * Seasons in which a new manager took over the receiving team while it still had him. The
+   * trade was with the team, so his results keep counting for this side.
+   */
+  newManagers?: { season: string; ownerId: string }[];
   /** Today's dynasty trade value when still held; NOT points, never added to value. */
   dynastyValue?: number | null;
 };
 
 export type CareerSide = {
   rosterId: number;
+  /** The manager who made the trade. */
   ownerId: string;
   username: string;
+  /**
+   * Owner key running this side's team in each of the trade's seasons (null: the team was not
+   * in the league that season). Differs from ownerId once a new manager takes the team over.
+   */
+  managers?: (string | null)[];
   assets: CareerAsset[];
   value: number;
   production: number;

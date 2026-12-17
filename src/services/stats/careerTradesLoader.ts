@@ -52,7 +52,8 @@ export async function loadCareerTrades(
   leagueId: string,
   opts: { onProgress?: (p: CareerLoadProgress) => void; skipCache?: boolean } = {},
 ): Promise<CareerTradeData> {
-  const cacheKey = `career_trades_${leagueId}`;
+  // v2: teams followed through a change of manager, and the trade week counted.
+  const cacheKey = `career_trades_v2_${leagueId}`;
   if (!opts.skipCache) {
     const cached = CacheService.get<CareerTradeData>(cacheKey, 'session');
     if (cached) return cached;

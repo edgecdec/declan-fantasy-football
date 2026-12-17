@@ -1,7 +1,9 @@
 import { SleeperService, SleeperMatchup, SleeperDraftPick } from '@/services/sleeper/sleeperService';
 import { CacheService } from '@/services/common/cacheService';
-import { completedWeekCount, getNflStateOrFallback } from '@/services/common/seasonService';
+import { getNflStateOrFallback } from '@/services/common/seasonService';
+import { lastScoredWeek } from '@/services/sleeper/leagueChain';
 import { fetchLeagueTrades, TradeData } from '@/services/stats/tradeAnalyzer';
+import { firstTradeWeek, tradeWeekCredit } from '@/services/stats/tradeWeeks';
 import {
   PlayerWeekEfficiency,
   TradeDraftPick,
@@ -15,7 +17,6 @@ import playerData from '../../../data/sleeper_players.json';
 
 export type { PlayerWeekEfficiency, PlayerTradeEfficiency, TradeEfficiencySide, TradeEfficiencyResult, LeagueTradeEfficiencyResult, SeasonTradeStats, HistoricalTradeData } from '@/types/trade';
 
-const DEFAULT_REGULAR_SEASON_WEEKS = 14;
 const VALID_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
 
 type PlayerRecord = { first_name: string; last_name: string; position: string };
@@ -46,6 +47,18 @@ function calcPositionalAvg(matchups: SleeperMatchup[], position: string): number
     }
   }
   return count > 0 ? total / count : 0;
+}
+
+/** The row a player STARTED on in a week, with his points: where those points went. */
+function startedRow(weekMatchups: SleeperMatchup[], playerId: string): { rosterId: number; points: number } | null {
+  for (const m of weekMatchups) {
+    if (!m.starters?.length) continue;
+    const idx = m.starters.indexOf(playerId);
+    if (idx === -1) continue;
+    const pts = (m as Record<string, unknown>).starters_points as number[] | undefined;
+    return { rosterId: m.roster_id, points: pts?.[idx] ?? 0 };
+  }
+  return null;
 }
 
 function resolveDraftPick(
@@ -128,6 +141,7 @@ function calculateResolvedPickEfficiency(
   allMatchups: Map<number, SleeperMatchup[]>,
   getAvg: (week: number, position: string) => number,
   receivingRosterId: number,
+  senderRosterIds: ReadonlySet<number>,
 ): TradeDraftPick {
   if (!pick.resolvedPlayerId || !pick.resolvedPosition) return pick;
 
@@ -135,23 +149,17 @@ function calculateResolvedPickEfficiency(
   let totalSeasonEff = 0;
   let totalSeasonWeeks = 0;
 
-  for (let w = tradeWeek + 1; w <= totalWeeks; w++) {
-    const weekMatchups = allMatchups.get(w) || [];
-    for (const m of weekMatchups) {
-      if (!m.starters?.length) continue;
-      const starterIdx = m.starters.indexOf(pick.resolvedPlayerId);
-      if (starterIdx === -1) continue;
-      const pts = (m as Record<string, unknown>).starters_points as number[] | undefined;
-      const points = pts?.[starterIdx] ?? 0;
-      const leagueAvg = getAvg(w, pick.resolvedPosition);
-      const eff = points - leagueAvg;
-      totalSeasonEff += eff;
-      totalSeasonWeeks++;
-      // Only count team-specific efficiency within the ownership window
-      if (m.roster_id === receivingRosterId && w <= endWeek) {
-        weeklyBreakdown.push({ week: w, points, leagueAvg, efficiency: eff });
-      }
-      break;
+  for (let w = firstTradeWeek(tradeWeek); w <= totalWeeks; w++) {
+    const row = startedRow(allMatchups.get(w) || [], pick.resolvedPlayerId);
+    const credit = tradeWeekCredit(row?.rosterId, receivingRosterId, senderRosterIds, w === tradeWeek);
+    if (!row || !credit.production) continue;
+    const leagueAvg = getAvg(w, pick.resolvedPosition);
+    const eff = row.points - leagueAvg;
+    totalSeasonEff += eff;
+    totalSeasonWeeks++;
+    // Only count team-specific efficiency within the ownership window
+    if (credit.receiver && w <= endWeek) {
+      weeklyBreakdown.push({ week: w, points: row.points, leagueAvg, efficiency: eff });
     }
   }
 
@@ -186,12 +194,13 @@ function evaluateSidePlayers(
   rosterIdToDraftSlot: Map<number, number>,
   pickTimeline: PickTradeTimeline,
   transactionId: string,
+  senderRosterIds: ReadonlySet<number>,
 ): TradeEfficiencySide {
   const resolvedPicks = (side.draftPicks ?? []).map((dp) => {
     const resolved = resolveDraftPick(dp, draftPicksByRound, rosterIdToDraftSlot);
     const retradedWeek = getRetradedWeek(pickTimeline, dp, transactionId);
     const endWeek = retradedWeek != null ? retradedWeek : totalWeeks;
-    const withEff = calculateResolvedPickEfficiency(resolved, tradeWeek, endWeek, totalWeeks, allMatchups, getAvg, side.rosterId);
+    const withEff = calculateResolvedPickEfficiency(resolved, tradeWeek, endWeek, totalWeeks, allMatchups, getAvg, side.rosterId, senderRosterIds);
     if (retradedWeek != null) withEff.retradedWeek = retradedWeek;
     return withEff;
   });
@@ -214,26 +223,19 @@ function evaluateSidePlayers(
     let totalSeasonEff = 0;
     let totalSeasonWeeks = 0;
 
-    for (let w = tradeWeek + 1; w <= totalWeeks; w++) {
-      const weekMatchups = allMatchups.get(w) || [];
-
-      // Check all rosters for total season efficiency
-      for (const m of weekMatchups) {
-        if (!m.starters?.length) continue;
-        const starterIdx = m.starters.indexOf(playerId);
-        if (starterIdx === -1) continue;
-        const pts = (m as Record<string, unknown>).starters_points as number[] | undefined;
-        const points = pts?.[starterIdx] ?? 0;
-        const leagueAvg = getAvg(w, position);
-        const eff = points - leagueAvg;
-        totalSeasonEff += eff;
-        totalSeasonWeeks++;
-
-        // Also track team-specific efficiency for the receiving team
-        if (m.roster_id === side.rosterId) {
-          weeklyBreakdown.push({ week: w, points, leagueAvg, efficiency: eff });
-        }
-        break; // Player can only be on one roster per week
+    // The trade's own week counts too, but only where he played after the trade: see
+    // tradeWeeks.ts. Total season efficiency counts whoever started him; the breakdown only
+    // the receiving team.
+    for (let w = firstTradeWeek(tradeWeek); w <= totalWeeks; w++) {
+      const row = startedRow(allMatchups.get(w) || [], playerId);
+      const credit = tradeWeekCredit(row?.rosterId, side.rosterId, senderRosterIds, w === tradeWeek);
+      if (!row || !credit.production) continue;
+      const leagueAvg = getAvg(w, position);
+      const eff = row.points - leagueAvg;
+      totalSeasonEff += eff;
+      totalSeasonWeeks++;
+      if (credit.receiver) {
+        weeklyBreakdown.push({ week: w, points: row.points, leagueAvg, efficiency: eff });
       }
     }
 
@@ -305,40 +307,32 @@ async function fetchDraftPicksByRound(
   return { picksByRound, rosterIdToDraftSlot };
 }
 
-async function getLastPlayoffWeek(leagueId: string, playoffWeekStart: number): Promise<number> {
+async function getWinnersBracketOrEmpty(leagueId: string) {
   try {
     const bracket = await SleeperService.getWinnersBracket(leagueId);
-    if (bracket.length > 0) {
-      const maxRound = Math.max(...bracket.map((m) => m.r));
-      return playoffWeekStart + maxRound - 1;
-    }
+    return Array.isArray(bracket) ? bracket : [];
   } catch {
-    // Fall through to default
+    return [];
   }
-  // Default: 3 playoff rounds
-  return playoffWeekStart + 2;
 }
 
 export async function evaluateTradeEfficiency(
   leagueId: string,
   season: string
 ): Promise<LeagueTradeEfficiencyResult> {
-  const cacheKey = `trade_efficiency_${leagueId}_${season}`;
+  const cacheKey = `trade_efficiency_v2_${leagueId}_${season}`;
   const cached = CacheService.get<LeagueTradeEfficiencyResult>(cacheKey, 'session');
   if (cached) return cached;
 
   const tradeResult = await fetchLeagueTrades(leagueId, season);
   const league = await SleeperService.getLeague(leagueId);
-  const playoffWeekStart = league?.settings?.playoff_week_start || (DEFAULT_REGULAR_SEASON_WEEKS + 1);
-  const lastWeek = await getLastPlayoffWeek(leagueId, playoffWeekStart);
-  // Never evaluate a trade against weeks that have not been played. Sleeper
-  // serves future weeks as 0-point matchup rows, which would read as a traded
-  // player producing nothing rather than as "no data yet".
-  const nflState = await getNflStateOrFallback();
-  const totalWeeks = Math.min(
-    lastWeek,
-    completedWeekCount(nflState, season, league?.settings?.last_scored_leg),
-  );
+  // The real last playoff week (two-week rounds included), never past the last completed
+  // week: Sleeper serves future weeks as 0-point rows, which would read as a traded player
+  // producing nothing rather than as "no data yet". Shared with the career view.
+  const [winnersBracket, nflState] = await Promise.all([getWinnersBracketOrEmpty(leagueId), getNflStateOrFallback()]);
+  const totalWeeks = league
+    ? lastScoredWeek({ league, winnersBracket }, nflState)
+    : 0;
 
   const [fetched, draftPicksResult] = await Promise.all([
     Promise.all(
@@ -367,15 +361,18 @@ export async function evaluateTradeEfficiency(
 
   const trades: TradeEfficiencyResult[] = tradeResult.trades
     .filter((trade) => trade?.sides?.[0] && trade?.sides?.[1])
-    .map((trade) => ({
-      transactionId: trade.transactionId,
-      week: trade.week,
-      timestamp: trade.timestamp,
-      sides: [
-        evaluateSidePlayers(trade.sides[0], trade.week, totalWeeks, allMatchups, getAvg, draftPicksByRound, rosterIdToDraftSlot, pickTimeline, trade.transactionId),
-        evaluateSidePlayers(trade.sides[1], trade.week, totalWeeks, allMatchups, getAvg, draftPicksByRound, rosterIdToDraftSlot, pickTimeline, trade.transactionId),
-      ],
-    }));
+    .map((trade) => {
+      const [a, b] = trade.sides;
+      return {
+        transactionId: trade.transactionId,
+        week: trade.week,
+        timestamp: trade.timestamp,
+        sides: [
+          evaluateSidePlayers(a, trade.week, totalWeeks, allMatchups, getAvg, draftPicksByRound, rosterIdToDraftSlot, pickTimeline, trade.transactionId, new Set([b.rosterId])),
+          evaluateSidePlayers(b, trade.week, totalWeeks, allMatchups, getAvg, draftPicksByRound, rosterIdToDraftSlot, pickTimeline, trade.transactionId, new Set([a.rosterId])),
+        ],
+      };
+    });
 
   const result: LeagueTradeEfficiencyResult = {
     leagueId: tradeResult.leagueId,
@@ -428,7 +425,7 @@ export async function fetchHistoricalTradeEfficiency(
   leagueId: string,
   onProgress: (data: HistoricalTradeData) => void,
 ): Promise<HistoricalTradeData> {
-  const cacheKey = `hist_trade_eff_${leagueId}`;
+  const cacheKey = `hist_trade_eff_v2_${leagueId}`;
   const cached = CacheService.get<HistoricalTradeData>(cacheKey, 'session');
   if (cached) {
     onProgress(cached);
