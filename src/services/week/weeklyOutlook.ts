@@ -20,6 +20,8 @@ import { loadDefenceModel } from '@/services/betting/defenceHistory';
 import {
   CHOPPED_LEAGUE_TYPE,
   LeagueFormat,
+  aliveInWeek,
+  eliminatedWeeks,
   hasNoHeadToHead,
   leagueFormat,
 } from '@/services/week/leagueFormat';
@@ -780,7 +782,13 @@ async function buildNoOpponentLeague(
    * only fills the slots as games finish, so before kickoff the lineup as set held 4 of 280 starters
    * beside a projection of the whole optimal lineup.
    */
-  const bestBall = isBestBall(league) && myStarters.length > 0 && !!best?.get(myRoster.roster_id);
+  // Out of the league: Sleeper's chop week where it has one, else an emptied roster. Never the
+  // lineup as set alone, which in best ball is empty until games finish.
+  const chopped = eliminatedWeeks(rosters as { roster_id: number; settings?: Record<string, unknown> }[]);
+  const isAlive = (m: { roster_id: number; starters?: string[] | null; players?: string[] | null }) =>
+    aliveInWeek(m, week, chopped.get(m.roster_id));
+  const eliminatedHere = !mine || !isAlive(mine);
+  const bestBall = isBestBall(league) && !eliminatedHere && !!best?.get(myRoster.roster_id);
   const shownStarters = bestBall ? best!.get(myRoster.roster_id)! : myStarters;
 
   const lineup: LineupOnlyLeague | null = shownStarters.length
@@ -814,7 +822,8 @@ async function buildNoOpponentLeague(
     myRosterId: myRoster.roster_id,
     startersOf: pricedStartersOf,
     nameByRoster,
-    eliminatedHere: myStarters.length === 0,
+    eliminatedHere,
+    isAlive,
   });
 
   return { lineup, elimination, myRosterId: myRoster.roster_id };
@@ -836,6 +845,7 @@ function buildEliminationRisk(args: {
   startersOf: (m: never) => StarterInput[];
   nameByRoster: Map<number, string>;
   eliminatedHere: boolean;
+  isAlive: (m: { roster_id: number; starters: string[] | null; players?: string[] | null }) => boolean;
 }): EliminationRisk | null {
   const { league, leagueId, leagueName, matchups, myRosterId, nameByRoster, eliminatedHere } = args;
   if (!hasNoHeadToHead(matchups.map(m => m.matchup_id))) return null;
@@ -850,7 +860,7 @@ function buildEliminationRisk(args: {
 
   // An eliminated roster cannot be eliminated again, and must be kept out of the field below —
   // it has no lineup, so it would otherwise be a certain minimum.
-  const alive = matchups.filter(m => (m.starters ?? []).some(p => p && p !== '0'));
+  const alive = matchups.filter(m => args.isAlive(m));
   if (eliminatedHere) {
     return {
       ...base,

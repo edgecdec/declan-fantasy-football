@@ -51,3 +51,34 @@ export function hasNoHeadToHead(matchupIds: (number | null)[]): boolean {
   if (present.length === 0) return false;
   return new Set(present).size === present.length;
 }
+
+/**
+ * Whether a roster is still in an elimination league in `week`.
+ *
+ * Sleeper's `settings.eliminated` — the week a roster was chopped — is the authority: a roster
+ * chopped in week W played week W and is out from W+1. Without it, a roster is alive while its
+ * matchup row holds anyone, counting its PLAYERS as well as its starters: a best-ball lineup is
+ * filled only as games finish, and a manager who never set a lineup has not been chopped for it.
+ */
+export function aliveInWeek(
+  matchup: { starters?: string[] | null; players?: string[] | null },
+  week: number,
+  eliminatedWeek?: number | null,
+): boolean {
+  const out = Number(eliminatedWeek) || 0;
+  if (out > 0) return out >= week;
+  const someone = (ids?: string[] | null) => (ids ?? []).some(p => p && p !== '0');
+  return someone(matchup.starters) || someone(matchup.players);
+}
+
+/** The week each roster was chopped, from Sleeper's roster settings. */
+export function eliminatedWeeks(
+  rosters: { roster_id: number; settings?: Record<string, unknown> | null }[],
+): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const r of rosters) {
+    const w = Number(r.settings?.eliminated) || 0;
+    if (w > 0) out.set(r.roster_id, w);
+  }
+  return out;
+}

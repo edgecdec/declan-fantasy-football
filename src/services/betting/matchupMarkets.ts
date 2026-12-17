@@ -10,6 +10,7 @@ import {
   StreamedSlot,
 } from '@/services/betting/bestLineup';
 import { BENCH_SLOTS, eligiblePositions, fantasyPosition } from '@/services/stats/lineupSlots';
+import { aliveInWeek, eliminatedWeeks } from '@/services/week/leagueFormat';
 import playerData from '../../../data/sleeper_players.json';
 import {
   StarterInput,
@@ -443,7 +444,8 @@ export async function bestLineupsByRoster(
   const defenceModel = await loadDefenceModel({
     season: league.season, week, scoring: scoringSettings, projections, label: leagueId,
   });
-  const live = matchups.filter(m => (m.starters ?? []).some(pid => pid && pid !== '0'));
+  const chopped = eliminatedWeeks(rosters as { roster_id: number; settings?: Record<string, unknown> }[]);
+  const live = matchups.filter(m => aliveInWeek(m, week, chopped.get(m.roster_id)));
   const bestBall = isBestBall(league);
   const reserveByRoster = reserveSets(rosters);
   // Best ball takes nobody off waivers, so the pool would be built for nothing.

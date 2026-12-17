@@ -265,6 +265,74 @@ test('This Week, best ball: an eliminated roster is still reported as eliminated
   }
 });
 
+test('a guillotine with elimination turned off has no chop to survive', async () => {
+  const fx = structuredClone(rosterCapFixture());
+  fx.league.settings.disable_elimination = 1;
+  const restore = serveFixture(fx);
+  try {
+    const myRosterId = fx.rosters.find(r => r.owner_id === fx.myUserId)!.roster_id;
+    assert.equal(await loadSurvival(LEAGUE, 15, myRosterId, allPreGames(fx)), null);
+    const outlook = await buildWeeklyOutlook(fx.myUserId, SEASON, 15, { games: allPreGames(fx) });
+    assert.equal(outlook.eliminations.find(e => e.leagueId === LEAGUE), undefined, 'no chop odds on This Week either');
+  } finally {
+    restore();
+  }
+});
+
+/**
+ * Who is alive comes from `settings.eliminated`, not from whether a lineup is set. In best ball
+ * Sleeper fills a lineup only as games finish, so a live roster can have every starter slot empty
+ * before kickoff; reading that as "eliminated" dropped it from the field and the odds.
+ */
+test('best ball: a live roster with nothing set yet is still alive everywhere', async () => {
+  const fx = structuredClone(rosterCapFixture());
+  const myRosterId = fx.rosters.find(r => r.owner_id === fx.myUserId)!.roster_id;
+  const mine = fx.matchups['15'].find(m => m.roster_id === myRosterId)!;
+  mine.starters = mine.starters.map(() => '0');
+  mine.starters_points = mine.starters_points.map(() => 0);
+  const restore = serveFixture(fx);
+  try {
+    const games = allPreGames(fx);
+    const s = await loadSurvival(LEAGUE, 15, myRosterId, games);
+    assert.ok(s);
+    assert.equal(s.alive, 2);
+    assert.equal(s.me?.rosterId, myRosterId);
+    assert.ok(s.me!.projected > 500);
+
+    const best = await bestLineupsByRoster(LEAGUE, 15, games);
+    assert.ok(best?.get(myRosterId)?.length, 'the empty lineup is still priced as the optimum');
+
+    const outlook = await buildWeeklyOutlook(fx.myUserId, SEASON, 15, { games });
+    const risk = outlook.eliminations.find(e => e.leagueId === LEAGUE);
+    assert.ok(risk);
+    assert.equal(risk.eliminated, false);
+    assert.equal(risk.activeRosters, 2);
+    assert.ok(outlook.lineupOnly.find(l => l.leagueId === LEAGUE)?.starters.length, 'the optimal lineup is listed');
+  } finally {
+    restore();
+  }
+});
+
+test('a chopped roster stays out of the field even if its matchup row still lists starters', async () => {
+  const fx = structuredClone(rosterCapFixture());
+  const out = fx.rosters.find(r => (r.settings.eliminated ?? 0) > 0 && r.settings.eliminated < 15)!;
+  const row = fx.matchups['15'].find(m => m.roster_id === out.roster_id)!;
+  const someone = fx.matchups['15'].find(m => m.roster_id !== out.roster_id && m.players?.length)!.players![0];
+  row.starters = [someone];
+  row.starters_points = [0];
+  const restore = serveFixture(fx);
+  try {
+    const s = await loadSurvival(LEAGUE, 15, out.roster_id, allPreGames(fx));
+    assert.ok(s);
+    assert.equal(s.alive, 2);
+    assert.ok(!s.field.some(r => r.rosterId === out.roster_id));
+    assert.equal(s.eliminatedWeek, out.settings.eliminated);
+    assert.ok(!(await bestLineupsByRoster(LEAGUE, 15, allPreGames(fx)))!.has(out.roster_id));
+  } finally {
+    restore();
+  }
+});
+
 test('head-to-head best ball: the slot comparison is the lineup being priced, with no bench advice', async () => {
   const fx = structuredClone(rosterCapFixture());
   // The same league played head to head: rosters 1 and 2 paired.

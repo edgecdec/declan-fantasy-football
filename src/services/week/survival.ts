@@ -2,7 +2,7 @@ import { SleeperService } from '@/services/sleeper/sleeperService';
 import { sideDistribution, type StarterInput } from '@/services/betting/liveOdds';
 import { bestLineupsByRoster } from '@/services/betting/matchupMarkets';
 import { eliminationProbabilities } from '@/services/week/choppedRisk';
-import { hasNoHeadToHead } from '@/services/week/leagueFormat';
+import { aliveInWeek, eliminatedWeeks, hasNoHeadToHead } from '@/services/week/leagueFormat';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import type { Survival, SurvivalRow } from '@/services/week/survivalTypes';
 
@@ -80,11 +80,6 @@ export function buildSurvival(args: {
   };
 }
 
-/** A roster is alive while it still has anyone in its lineup; an eliminated one is emptied. */
-function isAlive(m: { starters: string[] | null }): boolean {
-  return (m.starters ?? []).some(p => p && p !== '0');
-}
-
 /**
  * The survival picture for one roster in a league week, or null when the league is head-to-head.
  *
@@ -96,12 +91,15 @@ export async function loadSurvival(
   myRosterId: number,
   games: NflGamesResponse,
 ): Promise<Survival | null> {
-  const [matchups, rosters, users] = await Promise.all([
+  const [league, matchups, rosters, users] = await Promise.all([
+    SleeperService.getLeague(leagueId),
     SleeperService.getMatchups(leagueId, week, { skipCache: true }),
     SleeperService.getRosters(leagueId),
     SleeperService.getLeagueUsers(leagueId),
   ]);
   if (!matchups?.length || !hasNoHeadToHead(matchups.map(m => m.matchup_id))) return null;
+  // Elimination turned off: lineups and no stakes, so there is no chop to be safe from.
+  if (league?.settings?.disable_elimination) return null;
 
   const priced = await bestLineupsByRoster(leagueId, week, games);
   // Unpriceable league data: say nothing rather than price every roster at zero.
@@ -110,14 +108,12 @@ export async function loadSurvival(
     const owner = rosters.find(r => r.roster_id === rosterId)?.owner_id;
     return users.find(u => u.user_id === owner)?.display_name ?? `Roster ${rosterId}`;
   };
-  const myRoster = rosters.find(r => r.roster_id === myRosterId) as
-    | { settings?: { eliminated?: number } }
-    | undefined;
+  const chopped = eliminatedWeeks(rosters as { roster_id: number; settings?: Record<string, unknown> }[]);
 
   return buildSurvival({
     myRosterId,
-    eliminatedWeek: myRoster?.settings?.eliminated ?? null,
-    rosters: matchups.filter(isAlive).map(m => ({
+    eliminatedWeek: chopped.get(myRosterId) ?? null,
+    rosters: matchups.filter(m => aliveInWeek(m, week, chopped.get(m.roster_id))).map(m => ({
       rosterId: m.roster_id,
       name: nameOf(m.roster_id),
       starters: priced.get(m.roster_id) ?? [],
