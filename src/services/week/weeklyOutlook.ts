@@ -636,7 +636,10 @@ export function buildRootingRows(
   // Formats with no opponent: guillotine, chopped, survivor. You still want every one of
   // these players to score as much as possible, so they count for — just without a weight,
   // because "avoid being lowest in the league" has no clean derivative to take.
-  for (const lg of lineupOnly) {
+  // Best-ball leagues last: they only join rows another league created, so a managed lineup-only
+  // league listed after one must already have made its rows, or the result depends on list order.
+  const ordered = [...lineupOnly.filter(lg => !lg.bestBall), ...lineupOnly.filter(lg => lg.bestBall)];
+  for (const lg of ordered) {
     const ref: RootingLeagueRef = {
       leagueId: lg.leagueId,
       leagueName: lg.leagueName,

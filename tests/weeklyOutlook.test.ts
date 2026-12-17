@@ -316,3 +316,21 @@ test('a best-ball lineup adds its league to players who matter elsewhere, and no
   const managed = { ...bestBall, bestBall: undefined };
   assert.equal(buildRootingRows([], null, [managed]).length, 251);
 });
+
+test('a best-ball lineup joins a managed lineup-only league\'s rows whichever is listed first', () => {
+  const lineup = (id: string, bestBall: boolean, pids: string[]): LineupOnlyLeague => ({
+    leagueId: id, leagueName: id, format: 'chopped', bestBall: bestBall || undefined,
+    starters: pids.map(pid => ({
+      playerId: pid, position: 'WR', points: 0, projectedPoints: 10, gameState: 'pre', remainingMinutes: 60,
+    })),
+  });
+  const bb = lineup('BB', true, ['shared', 'bbOnly']);
+  const managed = lineup('M', false, ['shared', 'mOnly']);
+  for (const order of [[bb, managed], [managed, bb]]) {
+    const rows = buildRootingRows([], null, order);
+    assert.deepEqual(rows.map(r => r.playerId).sort(), ['mOnly', 'shared']);
+    const shared = rows.find(r => r.playerId === 'shared')!;
+    assert.deepEqual(shared.forLeagues.map(l => l.leagueId).sort(), ['BB', 'M']);
+    assert.equal(shared.forPoints, 20);
+  }
+});
