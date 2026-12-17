@@ -52,11 +52,21 @@ export function chopBubble(teams: Pick<ChopTeam, 'rosterId' | 'name' | 'projecte
   return { lowest: pick(lowest), next: pick(next), points: next.projected - lowest.projected };
 }
 
-function tagged<T extends Pick<ChopTeam, 'rosterId' | 'tag'>>(teams: T[], bubble: ChopBubble | null): T[] {
+/** A roster under this chance of being chopped is not on the bubble, however low it ranks. */
+export const BUBBLE_MIN_P = 0.1;
+
+/**
+ * Pills for the two lowest: the one on the block, and the bubble above it. The bubble is a claim
+ * about risk, not rank, so it needs a real chance of the chop (BUBBLE_MIN_P); otherwise a two-roster
+ * final would call the 99%-safe roster "bubble" just for being second. A past week's result has no
+ * chances, so there it is the closest survivor, and only with a field of three or more.
+ */
+function tagged<T extends Pick<ChopTeam, 'rosterId' | 'tag' | 'pChop'>>(teams: T[], bubble: ChopBubble | null, result: boolean): T[] {
   if (!bubble) return teams;
+  const isBubble = (t: T) => t.rosterId === bubble.next.rosterId && (result ? teams.length >= 3 : t.pChop >= BUBBLE_MIN_P);
   return teams.map(t => ({
     ...t,
-    tag: t.tag ?? (t.rosterId === bubble.lowest.rosterId ? 'block' : t.rosterId === bubble.next.rosterId ? 'bubble' : null),
+    tag: t.tag ?? (t.rosterId === bubble.lowest.rosterId ? 'block' : isBubble(t) ? 'bubble' : null),
   }));
 }
 
@@ -131,7 +141,7 @@ export function buildChopBody(args: {
     teamsTotal: raw.rosters.length,
     bestBall: args.bestBall,
     sims: args.sims,
-    teams: tagged(teams, bubble).sort(byRisk),
+    teams: tagged(teams, bubble, false).sort(byRisk),
     bubble,
     chopped: choppedBefore(raw, currentWeek),
   };
@@ -186,7 +196,7 @@ export function buildPastChopBody(args: {
     teamsTotal: raw.rosters.length,
     bestBall: args.bestBall,
     sims: 0,
-    teams: tagged(teams, bubble).sort(byRisk),
+    teams: tagged(teams, bubble, true).sort(byRisk),
     bubble,
     chopped: choppedBefore(raw, week),
   };

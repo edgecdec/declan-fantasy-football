@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { buildChopBody, buildPastChopBody, chopBubble, chopState, withMe } from '@/lib/betting/chopOdds';
+import { BUBBLE_MIN_P, buildChopBody, buildPastChopBody, chopBubble, chopState, withMe } from '@/lib/betting/chopOdds';
 import type { ChopResponse } from '@/lib/betting/chopTypes';
 import { loadChop, loadChopFor } from '@/lib/betting/chopData';
 import { chopCell, chopColumns, chopHeadline, isResult, meLine } from '@/lib/betting/chopText';
@@ -83,6 +83,16 @@ test('this week: the same integral as /week, most likely chop first, the bubble 
   assert.equal(b.bubble?.next.name, 'Manager C');
   assert.ok(Math.abs(b.bubble!.points - (b.teams[1].projected - b.teams[0].projected)) < 1e-9);
   assert.deepEqual(b.chopped.map(c => [c.week, c.name, c.points]), [[12, 'Manager E', 90], [11, 'Manager F', 80]]);
+});
+
+test('the bubble needs a real chance of the chop, not just the second-lowest projection', () => {
+  const lopsided = new Map(lineups);
+  lopsided.set(4, lineup(6)); // 54 projected against 117+: the chop is nearly certain
+  const b = body(undefined, lopsided);
+  assert.equal(b.teams[0].tag, 'block');
+  assert.ok(b.teams[1].pChop < BUBBLE_MIN_P);
+  assert.ok(b.teams.every(t => t.tag !== 'bubble'));
+  assert.equal(b.bubble?.next.name, 'Manager C', 'the gap still names who it is to');
 });
 
 test('next week and the title: one chop each, and a later week reads the same simulation', () => {
@@ -192,7 +202,10 @@ test('the Roster Cap Test snapshot at its final chop: two left, chop plus win is
   assert.equal(b.alive, 2);
   assert.equal(b.nextWeek, null);
   for (const t of b.teams) assert.ok(Math.abs(t.pChop + t.win! - 1) < 0.01, 'in a final, not being chopped is winning');
-  assert.deepEqual(b.teams.map(t => t.tag), ['block', 'bubble']);
+  assert.deepEqual(b.teams.map(t => t.tag), ['block', null], 'the 99%-safe finalist is not a bubble');
+  assert.ok(b.teams[1].pChop < BUBBLE_MIN_P);
+  assert.ok(b.bubble, 'but the gap is still reported');
+  assert.equal(meLine(withMe(b, snapRaw, 1)), 'You: <1% to be chopped', 'no rank in a field of two');
   assert.deepEqual(b.chopped.map(c => [c.week, c.name]), [[14, 'Roster 3'], [13, 'Roster 4']]);
   assert.equal(chopBubble([]), null);
 });

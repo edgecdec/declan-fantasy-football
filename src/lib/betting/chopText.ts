@@ -64,7 +64,8 @@ export function meLine(body: ChopResponse): string | null {
   if (i < 0) return null;
   const t = body.teams[i];
   if (isResult(body)) return t.tag === 'chopped' ? 'You were chopped this week' : `You survived with ${pointsText(t.projected)}`;
-  return `You: ${pctText(t.pChop)}% to be chopped · ${ordinal(i + 1)} most likely of ${body.teams.length}`;
+  const rank = body.teams.length >= 3 ? ` · ${ordinal(i + 1)} most likely of ${body.teams.length}` : '';
+  return `You: ${pctText(t.pChop)}% to be chopped${rank}`;
 }
 
 function ordinal(n: number): string {
