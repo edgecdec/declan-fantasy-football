@@ -7,6 +7,7 @@ import type { PlayoffsBody } from '@/lib/betting/playoffOdds';
 import type { LuckOverview, PlayoffsOverview } from '@/lib/betting/userOverviewMath';
 import type { WeekOverview } from '@/lib/betting/weekOverview';
 import type { LeaguesResponse } from '@/lib/betting/leagueList';
+import type { HistoryView } from '@/lib/history/historyTypes';
 
 /**
  * The bot's client for `/api/bot/*`.
@@ -450,4 +451,37 @@ export function fetchLeagues(who: OverviewWho, opts: { season?: number | null; p
   if (opts.season) params.set('season', String(opts.season));
   if (opts.playerId) params.set('player', opts.playerId);
   return call<LeaguesResponse>(`/api/bot/leagues?${params}`);
+}
+
+/** Which /history view: the league grid, one rivalry, the champions, or one career. */
+export type HistoryViewName = 'matrix' | 'rivalry' | 'league' | 'career';
+
+function historyParams(leagueId: string, view: HistoryViewName, who: OverviewWho | null, opponent?: string | null): URLSearchParams {
+  const params = new URLSearchParams(who ? overviewParams(who) : '');
+  params.set('leagueId', leagueId);
+  params.set('view', view);
+  if (opponent) params.set('opponent', opponent);
+  return params;
+}
+
+/** A league's all-time history (not betting history: that is fetchHistory). */
+export function fetchLeagueHistory(leagueId: string, view: HistoryViewName, who: OverviewWho | null, opponent?: string | null): Promise<SiteResult<HistoryView>> {
+  return call<HistoryView>(`/api/bot/league-history?${historyParams(leagueId, view, who, opponent)}`);
+}
+
+export function fetchLeagueHistoryImage(leagueId: string, view: HistoryViewName, who: OverviewWho | null, opponent?: string | null): Promise<SiteResult<Buffer>> {
+  return fetchPng('/api/bot/league-history/image', historyParams(leagueId, view, who, opponent));
+}
+
+export type HistoryManager = { userId: string; name: string; seasons: number };
+export type HistoryLeague = { leagueId: string; name: string; seasons: number; first: string };
+
+/** Everyone who has had a team in the league, for the opponent autocomplete. */
+export function fetchHistoryManagers(leagueId: string): Promise<SiteResult<{ managers: HistoryManager[] }>> {
+  return call<{ managers: HistoryManager[] }>(`/api/bot/league-history?${new URLSearchParams({ leagueId, view: 'managers' })}`);
+}
+
+/** A manager's leagues this season, deepest history first, for the league autocomplete. */
+export function fetchHistoryLeagues(who: OverviewWho): Promise<SiteResult<{ leagues: HistoryLeague[] }>> {
+  return call<{ leagues: HistoryLeague[] }>(`/api/bot/league-history?view=leagues&${overviewParams(who)}`);
 }
