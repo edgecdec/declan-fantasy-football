@@ -1186,7 +1186,8 @@ async function handleSchedules(i: ChatInputCommandInteraction): Promise<void> {
   const seasonText = season ? String(season) : null;
   const res = await fetchScheduleSwap(leagueId, seasonText);
   if (!res.ok) {
-    await i.editReply(`Could not build the schedule swap: ${res.error}`);
+    // 422: the question does not apply (a guillotine has no schedule), which is an answer, not a failure.
+    await i.editReply(res.status === 422 ? res.error : `Could not build the schedule swap: ${res.error}`);
     return;
   }
   // The league id the site resolved, which for a past season is that season's own league.

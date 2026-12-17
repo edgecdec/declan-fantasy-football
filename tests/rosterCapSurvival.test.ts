@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rosterCapFixture, type RosterCapFixture } from './fixtures/rosterCapTest';
 import { buildSurvival, loadSurvival } from '@/services/week/survival';
 import { loadLuck, NO_WINS_MESSAGE } from '@/lib/betting/luckData';
+import { loadScheduleSwap, NO_SCHEDULE_MESSAGE } from '@/lib/betting/scheduleData';
 import { renderSurvival, type SurvivalMatchup } from '../bot/src/matchupView';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import type { StarterInput } from '@/services/betting/liveOdds';
@@ -85,6 +86,18 @@ test('/luck refuses a guillotine league instead of reporting luck against zero w
     const res = await loadLuck(LEAGUE);
     assert.equal(res.status, 422);
     assert.deepEqual(res.body, { ok: false, error: NO_WINS_MESSAGE });
+  } finally {
+    restore();
+  }
+});
+
+test('/schedules says a guillotine has no schedule, rather than that no weeks are complete', async () => {
+  const fx = rosterCapFixture();
+  const restore = serveFixture(fx);
+  try {
+    const res = await loadScheduleSwap(LEAGUE);
+    assert.equal(res.status, 422);
+    assert.deepEqual(res.body, { ok: false, error: NO_SCHEDULE_MESSAGE });
   } finally {
     restore();
   }

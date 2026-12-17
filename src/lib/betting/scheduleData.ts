@@ -1,6 +1,12 @@
 import { SleeperService, type SleeperLeague } from '@/services/sleeper/sleeperService';
 import { countableWeeks } from '@/services/stats/expectedWins';
 import { buildScheduleSwap, toSwapWeek, type ScheduleSwapResponse, type SwapWeek } from '@/lib/betting/scheduleSwap';
+import { hasNoHeadToHead } from '@/services/week/leagueFormat';
+
+/** A guillotine or chopped league: every roster has its own matchup, so there is no schedule. */
+export const NO_SCHEDULE_MESSAGE =
+  'This league has no head-to-head games (guillotine or chopped), so there are no schedules to swap. '
+  + 'Try /matchup for how close you are to the chop.';
 
 /**
  * The schedule-swap matrix for a league season, for the /schedules JSON route and its picture
@@ -15,7 +21,7 @@ import { buildScheduleSwap, toSwapWeek, type ScheduleSwapResponse, type SwapWeek
  */
 export type ScheduleLoad =
   | { status: 200; body: ScheduleSwapResponse }
-  | { status: 400 | 404 | 502; body: { ok: false; error: string } };
+  | { status: 400 | 404 | 422 | 502; body: { ok: false; error: string } };
 
 export async function loadScheduleSwap(
   leagueId: string | null | undefined,
@@ -39,12 +45,21 @@ export async function loadScheduleSwap(
     ]);
 
     const weeks: SwapWeek[] = [];
+    let unpairedWeeks = 0;
     // In chunks, as analyzeLeague does, so a full season is not 17 requests at once.
     for (let i = 0; i < weekNumbers.length; i += 4) {
       const chunk = await Promise.all(
-        weekNumbers.slice(i, i + 4).map(async w => toSwapWeek(w, await SleeperService.getMatchups(league!.league_id, w))),
+        weekNumbers.slice(i, i + 4).map(async w => {
+          const matchups = await SleeperService.getMatchups(league!.league_id, w);
+          const played = matchups.some(m => (m.points ?? 0) > 0);
+          if (played && hasNoHeadToHead(matchups.map(m => m.matchup_id))) unpairedWeeks++;
+          return toSwapWeek(w, matchups);
+        }),
       );
       for (const wk of chunk) if (wk) weeks.push(wk);
+    }
+    if (weeks.length === 0 && unpairedWeeks > 0) {
+      return { status: 422, body: { ok: false, error: NO_SCHEDULE_MESSAGE } };
     }
     if (weeks.length === 0) {
       return {
