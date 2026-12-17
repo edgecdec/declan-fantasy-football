@@ -35,7 +35,8 @@ function splitLabel(label: string): [string, string] {
   return [first, rest.join(' ')];
 }
 
-export default function RatingBreakdown({ probabilities }: { probabilities: number[] }) {
+/** `noun` names what is counted when it is not every row: "playoff games". */
+export default function RatingBreakdown({ probabilities, noun = null }: { probabilities: number[]; noun?: string | null }) {
   const counts = React.useMemo(() => {
     const byKey = new Map(RATING_SCALE.map(r => [r.key, 0]));
     for (const p of probabilities) {
@@ -65,7 +66,7 @@ export default function RatingBreakdown({ probabilities }: { probabilities: numb
           You {yourSide}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ flex: 1, textAlign: 'center' }}>
-          {tossups} toss-up{tossups === 1 ? '' : 's'} of {total}
+          {tossups} toss-up{tossups === 1 ? '' : 's'} of {total}{noun ? ` ${noun}` : ''}
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 700, color: RATING_RAMP.solid_them }}>
           {theirSide} Them

@@ -1,5 +1,8 @@
 import { rateWinProbability, type WinRatingKey } from '@/services/week/winRating';
-import { WEEK_SECTIONS, WEEK_SECTION_TITLE, type WeekSection } from '@/services/week/weekSections';
+import {
+  WEEK_SECTIONS, WEEK_SECTION_TITLE, headlineSections, roundView, sideRecordText, sideRecords,
+  type LegScore, type RoundView, type SideRecord, type WeekSection,
+} from '@/services/week/weekSections';
 
 /**
  * /week — one manager's week across every league, as the bot shows it: the shape the site sends,
@@ -30,10 +33,12 @@ export type WeekMatchup = {
   status: WeekStatus;
   /** Which section the game sits in, final first. Absent means the regular season. */
   section?: WeekSection;
-  /** What the section title does not already say: "wk 2/2 · up 23.3", "5th-place game". */
+  /** What the section title does not already say: "leg 2/2 · up 23.3", "5th-place game". */
   note?: string | null;
   /** My lead from a two-week round's earlier week; the scores above are this week's only. */
   carried?: number;
+  /** A two-week round's earlier weeks, both sides' points. `me`/`opponent` stay this week's. */
+  legs?: LegScore[];
 };
 
 /** A league that chops its lowest scorer: no opponent, only a chance of going out. */
@@ -88,6 +93,13 @@ export type WeekTotals = {
   expectedEliminations: number;
   /** Matchups in each band of the page's win rating, most favourable first. */
   ratings: Record<WinRatingKey, number>;
+  /**
+   * True when the record, winning-now and ratings count playoff games only. The points and
+   * players-left figures always count every game: they are this week's lineups, not results.
+   */
+  playoffOnly?: boolean;
+  /** The sections the headline leaves out, each as its own record: "consolation 2.1–1.9". */
+  setAside?: SideRecord[];
 };
 
 export type WeekOverview = {
@@ -109,6 +121,13 @@ export type WeekOverview = {
 /** My lead in the game, over the whole round when it runs two weeks. */
 export function matchupLead(m: Pick<WeekMatchup, 'me' | 'opponent' | 'carried'>): number {
   return (m.carried ?? 0) + m.me.banked - m.opponent.banked;
+}
+
+/** The scoreboard for the whole round: aggregate points and projection, and the legs one by one. */
+export function matchupRound(m: Pick<WeekMatchup, 'me' | 'opponent' | 'legs'>, week: number): RoundView {
+  return roundView(m.legs, week, {
+    me: m.me.banked, them: m.opponent.banked, projectedMe: m.me.projected, projectedThem: m.opponent.projected,
+  });
 }
 
 export type WeekGroup = {
@@ -148,13 +167,17 @@ const RATING_KEYS: WinRatingKey[] = ['solid_you', 'likely_you', 'lean_you', 'tos
 
 export function weekTotals(matchups: WeekMatchup[], eliminations: WeekElimination[]): WeekTotals {
   const sum = (f: (m: WeekMatchup) => number) => matchups.reduce((s, m) => s + f(m), 0);
-  const started = matchups.filter(m => m.status !== 'not_started');
-  const decided = matchups.filter(m => m.status === 'final');
+  // The record, winning-now and the ratings count the headline games: the playoffs, in a playoff week.
+  const sectionOf = (m: WeekMatchup) => m.section ?? 'regular';
+  const headline = headlineSections(matchups.map(sectionOf));
+  const counted = matchups.filter(m => headline.has(sectionOf(m)));
+  const started = counted.filter(m => m.status !== 'not_started');
+  const decided = counted.filter(m => m.status === 'final');
   const ratings = Object.fromEntries(RATING_KEYS.map(k => [k, 0])) as Record<WinRatingKey, number>;
-  for (const m of matchups) ratings[rateWinProbability(m.winProbability).key]++;
+  for (const m of counted) ratings[rateWinProbability(m.winProbability).key]++;
   return {
-    matchups: matchups.length,
-    expectedWins: sum(m => m.winProbability),
+    matchups: counted.length,
+    expectedWins: counted.reduce((s, m) => s + m.winProbability, 0),
     // On the round's aggregate: in a two-week round's second week that is what decides it.
     winningNow: started.filter(m => matchupLead(m) > 0).length,
     started: started.length,
@@ -169,7 +192,16 @@ export function weekTotals(matchups: WeekMatchup[], eliminations: WeekEliminatio
     opponentPlayersLeft: sum(m => m.opponent.playersRemaining),
     expectedEliminations: eliminations.reduce((s, e) => s + e.probability, 0),
     ratings,
+    playoffOnly: [...headline].some(s => s !== 'regular' && s !== 'consolation'),
+    setAside: sideRecords(matchups.map(m => ({ section: sectionOf(m), winProbability: m.winProbability })), headline),
   };
+}
+
+/** Under the rating strip: "playoff games only · consolation 2.1–1.9", or nothing when all count. */
+export function headlineScope(t: Pick<WeekTotals, 'playoffOnly' | 'setAside'>): string | null {
+  const aside = (t.setAside ?? []).map(sideRecordText);
+  if (aside.length === 0) return null;
+  return [t.playoffOnly ? 'playoff games only' : null, aside.join(' · ')].filter(Boolean).join(' · ');
 }
 
 /** "8.6–5.4": the projected record, as the page prints it. */

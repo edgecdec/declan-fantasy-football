@@ -103,6 +103,7 @@ async function computeWeek(who: Who, weekOverride: number | null): Promise<WeekL
         section: stageSection(m.stage) ?? 'regular',
         note: stageNote(m.stage, lead),
         ...(carried ? { carried } : {}),
+        ...(m.earlier?.length ? { legs: m.earlier } : {}),
       };
     })
     // The page's order: by section, then closest first within one (the outlook's own order).

@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { BracketMatch } from '@/lib/betting/playoffBracket';
 import { classifyWeek, earlierLegWeeks, type ClassifyInput } from '@/services/week/playoffStage';
-import { REGULAR_STAGE, stageNote, stageSection, stageText, type WeekStage } from '@/services/week/weekSections';
+import {
+  REGULAR_STAGE, carriedLead, headlineSections, roundView, stageNote, stageSection, stageText, type WeekStage,
+} from '@/services/week/weekSections';
 import { winProbability } from '@/services/betting/liveOdds';
 import { withLead } from '@/services/week/weeklyOutlook';
 import {
-  groupsHeaded, weekGroups, weekTotals, type WeekMatchup, type WeekOverview,
+  groupsHeaded, headlineScope, matchupLead, matchupRound, weekGroups, weekTotals, type WeekMatchup, type WeekOverview,
 } from '@/lib/betting/weekOverview';
 import { idleText, renderWeekText } from '../bot/src/weekView';
 
@@ -111,9 +113,9 @@ test('final: the championship game, and which week of a two-week final it is', (
   assert.deepEqual([wk2.section, wk2.leg, wk2.legs], ['final', 2, 2]);
   assert.deepEqual(earlierLegWeeks(wk2, 17), [16]);
   assert.deepEqual(earlierLegWeeks(wk1, 16), []);
-  assert.equal(stageText(wk1), 'Final, week 1 of 2');
-  assert.equal(stageText(wk2, 23.34), 'Final, week 2 of 2, leading by 23.3');
-  assert.equal(stageText(wk2, -4), 'Final, week 2 of 2, trailing by 4.0');
+  assert.equal(stageText(wk1), 'Final, leg 1 of 2, round odds after week 1');
+  assert.equal(stageText(wk2, 23.34), 'Final, leg 2 of 2, leading by 23.3');
+  assert.equal(stageText(wk2, -4), 'Final, leg 2 of 2, trailing by 4.0');
 });
 
 test('consolation: placement games, the toilet bowl and a consolation bracket', () => {
@@ -161,9 +163,9 @@ test('two-week rounds: which leg, and the lead the first week carries into the s
   assert.deepEqual([leg1.section, leg1.leg, leg1.legs], ['semi', 1, 2]);
   assert.deepEqual([leg2.section, leg2.leg, leg2.legs], ['semi', 2, 2]);
   assert.deepEqual(earlierLegWeeks(leg2, 15), [14]);
-  assert.equal(stageText(leg2, 23.3), 'Semifinal, week 2 of 2, leading by 23.3');
-  assert.equal(stageNote(leg2, 23.3), 'wk 2/2 · up 23.3');
-  assert.equal(stageNote(leg1, 5), 'wk 1/2');
+  assert.equal(stageText(leg2, 23.3), 'Semifinal, leg 2 of 2, leading by 23.3');
+  assert.equal(stageNote(leg2, 23.3), 'leg 2/2 · up 23.3');
+  assert.equal(stageNote(leg1, 5), 'leg 1/2 · round odds after wk 1', 'leg 1 is priced on this week alone, and says so');
   assert.equal(stageNote(game(six(15, 9))), null, 'a one-week semi says nothing its section title does not');
   assert.equal(stageNote(game(six(15, 3))), '5th-place game');
   // A re-seeding bracket's 5th-place game has a `p` and no links at all.
@@ -190,7 +192,7 @@ test('bot /week: the same sections, final first, consolation last, regular-seaso
     matchups: [
       row({ leagueId: 'c', leagueName: 'Toilet', section: 'consolation', note: 'Toilet bowl' }),
       row({ leagueId: 'q', leagueName: 'Quarters', section: 'quarter' }),
-      row({ leagueId: 's', leagueName: 'Semis', section: 'semi', note: 'wk 2/2 · up 23.3', carried: 23.3 }),
+      row({ leagueId: 's', leagueName: 'Semis', section: 'semi', note: 'leg 2/2 · up 23.3', carried: 23.3 }),
       row({ leagueId: 'r', leagueName: 'Regular' }),
     ],
     eliminations: [{ leagueId: 'g', leagueName: 'Guillotine', probability: 0.1, activeRosters: 9, eliminated: false, banked: 0, projected: 90, playersRemaining: 9, status: 'not_started' }],
@@ -216,7 +218,7 @@ test('bot /week: the same sections, final first, consolation last, regular-seaso
     ],
   };
   const text = renderWeekText(full).map(e => e.description ?? '').join('\n');
-  const order = ['— semifinals —', 'wk 2/2 · up 23.3', '— quarterfinals —', '— regular season —', 'Guillotine', '— consolation & placement —', 'Toilet bowl'];
+  const order = ['— semifinals —', 'leg 2/2 · up 23.3', '— quarterfinals —', '— regular season —', 'Guillotine', '— consolation & placement —', 'Toilet bowl'];
   let at = -1;
   for (const needle of order) {
     const i = text.indexOf(needle);
@@ -229,7 +231,7 @@ test('bot /week: the same sections, final first, consolation last, regular-seaso
 
 test('bot /week card: a title strip per section, and the layout height counts them', async () => {
   const { renderWeekImage, weekImageHeight } = await import('@/lib/betting/weekImage');
-  const matchups = [row({ leagueId: 's', section: 'semi', note: 'wk 2/2 · up 23.3', carried: 23.3 }), row({ leagueId: 'c', section: 'consolation', note: '5th-place game' })];
+  const matchups = [row({ leagueId: 's', section: 'semi', note: 'leg 2/2 · up 23.3', carried: 23.3 }), row({ leagueId: 'c', section: 'consolation', note: '5th-place game' })];
   const data: WeekOverview = {
     user: { userId: 'u', displayName: 'edgecdec' }, season: '2026', week: 15, matchups, eliminations: [],
     rootFor: [], rootAgainst: [], totals: weekTotals(matchups, []), skipped: [],
@@ -237,6 +239,101 @@ test('bot /week card: a title strip per section, and the layout height counts th
   };
   const plain = weekImageHeight({ matchups: [row({}), row({ leagueId: 'x' })], eliminations: [] });
   assert.equal(weekImageHeight(data) - plain, 2 * 30 + 30 + 28, 'two section titles, and a no-game strip of one row');
+  const png = Buffer.from(await (await renderWeekImage(data)).arrayBuffer());
+  assert.equal(png.readUInt32BE(20), weekImageHeight(data));
+});
+
+// Forever, week 15: the second leg of a two-week semifinal, 185.4–162.1 after week 14.
+const FOREVER_WK14 = [{ week: 14, me: 185.4, them: 162.1 }];
+const one = (n: number) => n.toFixed(1);
+
+test('two-week round, leg 2 before kickoff: the score is the aggregate, the projection the aggregate final', () => {
+  const r = roundView(FOREVER_WK14, 15, { me: 0, them: 0, projectedMe: 168.8, projectedThem: 172.1 });
+  assert.deepEqual([one(r.me), one(r.them)], ['185.4', '162.1']);
+  assert.deepEqual([one(r.projectedMe), one(r.projectedThem)], ['354.2', '334.2'], 'not this week\'s 168.8–172.1');
+  assert.equal(r.split, 'wk14 185.4–162.1 · wk15 0.0–0.0');
+  assert.equal(one(carriedLead(FOREVER_WK14)), '23.3');
+
+  // The bot reads the same numbers off a WeekMatchup whose own scores stay this week's.
+  const m = row({ section: 'semi', carried: 23.3, legs: FOREVER_WK14, me: side('me', 0, 168.8, 9), opponent: side('them', 0, 172.1, 9) });
+  assert.deepEqual(matchupRound(m, 15), r);
+  assert.equal(one(matchupLead(m)), '23.3');
+});
+
+test('two-week round, leg 2 live: this week\'s points land on top of the first leg', () => {
+  const r = roundView(FOREVER_WK14, 15, { me: 40.2, them: 61, projectedMe: 160, projectedThem: 170 });
+  assert.deepEqual([one(r.me), one(r.them)], ['225.6', '223.1']);
+  assert.deepEqual([one(r.projectedMe), one(r.projectedThem)], ['345.4', '332.1']);
+  assert.equal(r.split, 'wk14 185.4–162.1 · wk15 40.2–61.0');
+  // Behind by 20.8 this week, still 2.5 up on the round: the margin the page and the note show.
+  const m = row({ status: 'live', section: 'semi', carried: 23.3, legs: FOREVER_WK14, me: side('me', 40.2, 160, 5), opponent: side('them', 61, 170, 4) });
+  assert.equal(one(matchupLead(m)), '2.5');
+  const leg2: WeekStage = { kind: 'game', section: 'semi', label: 'Semifinal', leg: 2, legs: 2 };
+  assert.equal(stageText(leg2, matchupLead(m)), 'Semifinal, leg 2 of 2, leading by 2.5');
+  assert.equal(stageNote(leg2, matchupLead(m)), 'leg 2/2 · up 2.5');
+
+  // Bot text: the round on the row, the legs under it; the points tile stays on this week's.
+  const full: WeekOverview = {
+    user: { userId: 'u', displayName: 'edgecdec' }, season: '2026', week: 15,
+    matchups: [{ ...m, leagueName: 'Forever', note: stageNote(leg2, matchupLead(m)) }], eliminations: [],
+    rootFor: [], rootAgainst: [], totals: weekTotals([m], []), skipped: [],
+  };
+  assert.deepEqual([one(full.totals.pointsFor), one(full.totals.pointsAgainst)], ['40.2', '61.0'], 'no double-counted first leg');
+  assert.equal(full.totals.winningNow, 1, 'ahead on the round, though behind this week');
+  const text = renderWeekText(full).map(e => e.description ?? '').join('\n');
+  assert.match(text, /Forever\s+\*\s+225\.6\s+223\.1/);
+  assert.ok(text.indexOf('leg 2/2 · up 2.5') < text.indexOf('wk14 185.4–162.1 · wk15 40.2–61.0'), text);
+});
+
+test('two-week round, leg 1: this week\'s score only, and a note that the odds are this week\'s', () => {
+  const now = { me: 52.5, them: 48, projectedMe: 168.8, projectedThem: 172.1 };
+  assert.deepEqual(roundView([], 14, now), { ...now, split: null });
+  assert.deepEqual(roundView(undefined, 14, now), { ...now, split: null });
+  const leg1: WeekStage = { kind: 'game', section: 'semi', label: 'Semifinal', leg: 1, legs: 2 };
+  assert.equal(stageText(leg1, 4.5), 'Semifinal, leg 1 of 2, round odds after week 1');
+  const m = row({ status: 'live', section: 'semi', me: side('me', 52.5, 168.8, 6), opponent: side('them', 48, 172.1, 6) });
+  assert.deepEqual(matchupRound(m, 14), roundView(undefined, 14, now));
+  assert.equal(matchupLead(m), 4.5);
+});
+
+test('headline figures: playoff games only in a playoff week, the rest on a line of their own', () => {
+  assert.deepEqual([...headlineSections(['semi', 'quarter', 'regular', 'consolation'])].sort(), ['quarter', 'semi']);
+  assert.deepEqual([...headlineSections(['regular', 'consolation'])], ['regular']);
+  assert.deepEqual([...headlineSections(['consolation'])], ['consolation'], 'consolation counts when it is all there is');
+  assert.deepEqual([...headlineSections([])], []);
+
+  const matchups = [
+    row({ leagueId: 's', section: 'semi', winProbability: 0.7, status: 'live', me: side('me', 50, 150, 5), opponent: side('them', 40, 140, 5) }),
+    row({ leagueId: 'q', section: 'quarter', winProbability: 0.5, status: 'live', me: side('me', 30, 130, 5), opponent: side('them', 45, 135, 5) }),
+    row({ leagueId: 'c1', section: 'consolation', winProbability: 0.99, status: 'live', me: side('me', 80, 160, 2), opponent: side('them', 10, 90, 2) }),
+    row({ leagueId: 'c2', section: 'consolation', winProbability: 0.11, me: side('me', 0, 100, 9), opponent: side('them', 0, 120, 9) }),
+  ];
+  const chop = { leagueId: 'g', leagueName: 'Roster Cap Test', probability: 0.001, activeRosters: 3, eliminated: false, banked: 0, projected: 130, playersRemaining: 9, status: 'not_started' as const };
+  const t = weekTotals(matchups, [chop]);
+  assert.equal(t.matchups, 2);
+  assert.equal(one(t.expectedWins), '1.2');
+  assert.deepEqual([t.winningNow, t.started], [1, 2], 'the consolation blowout is not "winning"');
+  assert.equal(Object.values(t.ratings).reduce((a, b) => a + b, 0), 2);
+  assert.equal(t.playoffOnly, true);
+  assert.equal(headlineScope(t), 'playoff games only · consolation 1.1–0.9');
+  // This week's lineups, every game: points and players left are not results to filter.
+  assert.deepEqual([t.pointsFor, t.playersLeft, t.live], [160, 21, 3]);
+  assert.equal(t.expectedEliminations, 0.001, 'the elimination league keeps its own figure');
+
+  const regular = weekTotals([row({}), row({ leagueId: 'x', winProbability: 0.2 })], []);
+  assert.deepEqual([regular.matchups, regular.playoffOnly, headlineScope(regular)], [2, false, null], 'a regular week is unchanged');
+});
+
+test('bot /week card: a two-week round and a set-aside line render at the planned height', async () => {
+  const { renderWeekImage, weekImageHeight } = await import('@/lib/betting/weekImage');
+  const matchups = [
+    row({ leagueId: 's', leagueName: 'Forever', section: 'semi', note: 'leg 2/2 · up 2.5', carried: 23.3, legs: FOREVER_WK14, status: 'live', me: side('me', 40.2, 160, 5), opponent: side('them', 61, 170, 4) }),
+    row({ leagueId: 'c', section: 'consolation', note: 'Toilet bowl' }),
+  ];
+  const data: WeekOverview = {
+    user: { userId: 'u', displayName: 'edgecdec' }, season: '2026', week: 15, matchups, eliminations: [],
+    rootFor: [], rootAgainst: [], totals: weekTotals(matchups, []), skipped: [],
+  };
   const png = Buffer.from(await (await renderWeekImage(data)).arrayBuffer());
   assert.equal(png.readUInt32BE(20), weekImageHeight(data));
 });

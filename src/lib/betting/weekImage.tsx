@@ -5,7 +5,7 @@ import {
   type StatusTone,
 } from '@/lib/betting/imageKit';
 import {
-  groupsHeaded, idleInOrder, matchupLead, projectedRecord, weekGroups,
+  groupsHeaded, headlineScope, idleInOrder, matchupLead, matchupRound, projectedRecord, weekGroups,
   type WeekElimination, type WeekMatchup, type WeekOverview, type WeekRootingRow, type WeekStatus,
 } from '@/lib/betting/weekOverview';
 import type { WinRatingKey } from '@/services/week/winRating';
@@ -102,7 +102,7 @@ const RATING_ORDER: { key: WinRatingKey; label: string; tone: string; step: numb
   { key: 'solid_them', label: 'SOLID', tone: C.bad, step: 3 },
 ];
 
-function RatingStrip({ ratings }: { ratings: Record<WinRatingKey, number> }) {
+function RatingStrip({ ratings, scope }: { ratings: Record<WinRatingKey, number>; scope: string | null }) {
   const gap = 6;
   const w = Math.floor((INNER_W - gap * 6) / 7);
   return (
@@ -120,6 +120,7 @@ function RatingStrip({ ratings }: { ratings: Record<WinRatingKey, number> }) {
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5, fontSize: 12, color: C.dim }}>
         <div>← favours you</div>
+        {scope ? <div style={{ color: C.muted }}>{scope}</div> : null}
         <div>favours them →</div>
       </div>
     </div>
@@ -145,7 +146,7 @@ function WinCell({ p, label }: { p: number; label?: string }) {
   );
 }
 
-function MatchupRow({ m, index }: { m: WeekMatchup; index: number }) {
+function MatchupRow({ m, index, week }: { m: WeekMatchup; index: number; week: number }) {
   const pill = STATUS_PILL[m.status];
   const started = m.status !== 'not_started';
   // Coloured by the round's aggregate, which in a two-week round's second week is what decides it.
@@ -153,6 +154,8 @@ function MatchupRow({ m, index }: { m: WeekMatchup; index: number }) {
   const mine = !started || Math.abs(lead) < 0.005 ? C.text : lead > 0 ? C.good : C.bad;
   const left = m.status === 'final' ? 'final' : `${m.me.playersRemaining} left vs ${m.opponent.playersRemaining}`;
   const sub = m.note ? `${clip(m.note, 26)} · vs ${clip(m.opponent.name, 12)}` : `vs ${clip(m.opponent.name, 16)} · ${left}`;
+  // A two-week round reads as the round: aggregate score and projection, the legs underneath.
+  const round = matchupRound(m, week);
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: ROW_H, flexShrink: 0, padding: `0 ${PAD_X}px`, backgroundColor: index % 2 ? C.rowAlt : C.row, borderBottom: `1px solid ${C.divider}` }}>
       <div style={{ display: 'flex', flexDirection: 'column', width: COL.league, flexShrink: 0 }}>
@@ -162,13 +165,18 @@ function MatchupRow({ m, index }: { m: WeekMatchup; index: number }) {
         </div>
         <div style={{ fontSize: T.micro - 1, color: C.dim, marginTop: 3, whiteSpace: 'nowrap' }}>{sub}</div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', width: COL.score, flexShrink: 0, fontSize: T.body + 2, fontWeight: 700 }}>
-        <div style={{ color: mine }}>{pts(m.me.banked)}</div>
-        <div style={{ color: C.dim, margin: '0 6px' }}>–</div>
-        <div style={{ color: C.muted }}>{pts(m.opponent.banked)}</div>
-      </div>
-      <div style={{ display: 'flex', width: COL.proj, flexShrink: 0, fontSize: T.small, color: C.muted }}>
-        {m.status === 'final' ? '' : `${pts(m.me.projected)} – ${pts(m.opponent.projected)}`}
+      <div style={{ display: 'flex', flexDirection: 'column', width: COL.score + COL.proj, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', width: COL.score, flexShrink: 0, fontSize: T.body + 2, fontWeight: 700 }}>
+            <div style={{ color: mine }}>{pts(round.me)}</div>
+            <div style={{ color: C.dim, margin: '0 6px' }}>–</div>
+            <div style={{ color: C.muted }}>{pts(round.them)}</div>
+          </div>
+          <div style={{ display: 'flex', width: COL.proj, flexShrink: 0, fontSize: T.small, color: C.muted }}>
+            {m.status === 'final' ? '' : `${pts(round.projectedMe)} – ${pts(round.projectedThem)}`}
+          </div>
+        </div>
+        {round.split ? <div style={{ fontSize: 12, color: C.dim, marginTop: 3, whiteSpace: 'nowrap' }}>{round.split}</div> : null}
       </div>
       <WinCell p={m.winProbability} />
     </div>
@@ -255,7 +263,7 @@ export function renderWeekImage(data: WeekOverview): ImageResponse {
         <Tile
           label="PROJ. RECORD"
           value={t.matchups ? projectedRecord(t) : '—'}
-          lines={[`across ${t.matchups} matchup${t.matchups === 1 ? '' : 's'}`, decided ? `${t.won}–${t.lost} decided` : 'none decided yet']}
+          lines={[`${t.playoffOnly ? '' : 'across '}${t.matchups} ${t.playoffOnly ? 'playoff game' : 'matchup'}${t.matchups === 1 ? '' : 's'}`, decided ? `${t.won}–${t.lost} decided` : 'none decided yet']}
         />
         <Tile
           label="WINNING NOW"
@@ -278,12 +286,12 @@ export function renderWeekImage(data: WeekOverview): ImageResponse {
           ]}
         />
       </div>
-      {data.matchups.length ? <RatingStrip ratings={t.ratings} /> : null}
+      {data.matchups.length ? <RatingStrip ratings={t.ratings} scope={headlineScope(t)} /> : null}
       <ColumnHeads cols={[['LEAGUE', COL.league, 'left'], ['SCORE', COL.score, 'left'], ['PROJECTED', COL.proj, 'left'], ['WIN', COL.win, 'right']]} />
       {groups.map(g => (
         <div key={g.section} style={{ display: 'flex', flexDirection: 'column' }}>
           {headed ? <GroupTitle title={g.title} n={g.matchups.length + g.eliminations.length} /> : null}
-          {g.matchups.map(m => <MatchupRow key={m.leagueId} m={m} index={index++} />)}
+          {g.matchups.map(m => <MatchupRow key={m.leagueId} m={m} index={index++} week={data.week} />)}
           {g.eliminations.map(e => <EliminationRow key={e.leagueId} e={e} index={index++} />)}
         </div>
       ))}

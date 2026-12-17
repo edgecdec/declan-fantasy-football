@@ -1,6 +1,6 @@
 import type { APIEmbed } from 'discord.js';
 import {
-  chanceTextPlain, groupsHeaded, idleInOrder, projectedRecord, weekGroups, type WeekOverview,
+  chanceTextPlain, groupsHeaded, headlineScope, idleInOrder, matchupRound, projectedRecord, weekGroups, type WeekOverview,
 } from '@/lib/betting/weekOverview';
 import { pad, padLeft } from './format';
 
@@ -32,6 +32,7 @@ export function renderWeekText(data: WeekOverview): APIEmbed[] {
   const t = data.totals;
   const head = [
     `projected ${t.matchups ? projectedRecord(t) : '—'}   winning ${t.winningNow}/${t.started}   live ${t.live}`,
+    ...(headlineScope(t) ? [headlineScope(t)!] : []),
     `points ${t.pointsFor.toFixed(1)} – ${t.pointsAgainst.toFixed(1)}   players left ${t.playersLeft} vs ${t.opponentPlayersLeft}`,
     ...(data.eliminations.length ? [`expected chops ${t.expectedEliminations.toFixed(2)}`] : []),
   ];
@@ -43,8 +44,11 @@ export function renderWeekText(data: WeekOverview): APIEmbed[] {
     if (headed) lines.push(`— ${g.title.toLowerCase()} —`);
     for (const m of g.matchups) {
       const mark = m.status === 'live' ? '*' : m.status === 'final' ? '=' : ' ';
-      lines.push(pad(m.leagueName, 13) + mark + padLeft(m.me.banked.toFixed(1), 7) + padLeft(m.opponent.banked.toFixed(1), 7) + padLeft(chanceTextPlain(m.winProbability), 6));
+      // A two-week round shows the round's aggregate, and its legs on the line under the note.
+      const round = matchupRound(m, data.week);
+      lines.push(pad(m.leagueName, 13) + mark + padLeft(round.me.toFixed(1), 7) + padLeft(round.them.toFixed(1), 7) + padLeft(chanceTextPlain(m.winProbability), 6));
       if (m.note) lines.push(`  ${m.note}`);
+      if (round.split) lines.push(`  ${round.split}`);
     }
     for (const e of g.eliminations) {
       lines.push(pad(e.leagueName, 13) + 'c' + padLeft(e.eliminated ? '—' : e.banked.toFixed(1), 7) + padLeft('', 7) + padLeft(e.eliminated ? 'out' : chanceTextPlain(1 - e.probability), 6));

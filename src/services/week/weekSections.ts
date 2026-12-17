@@ -43,16 +43,20 @@ export function stageSection(stage: WeekStage | undefined): WeekSection | null {
 }
 
 /**
- * The stage as one line: "Semifinal", "Final, week 1 of 2", "Semifinal, week 2 of 2, leading by 23.3".
+ * The stage as one line: "Semifinal", "Final, leg 1 of 2, round odds after week 1",
+ * "Semifinal, leg 2 of 2, leading by 23.3".
  *
  * `aggregateLead` is my lead over the whole round so far: earlier legs plus this week's points. It
- * is only said in a later leg, because in the first leg it is the score on the scoreboard beside it.
+ * is only said in a later leg. In the first leg the score beside it is the whole story, and the win
+ * chance is this week's alone — the round cannot be priced before next week's lineups exist — so
+ * the line says that instead.
  */
 export function stageText(stage: WeekStage, aggregateLead: number | null = null): string {
   if (stage.kind !== 'game') return stage.label;
   if (stage.legs <= 1) return stage.label;
-  const base = `${stage.label}, week ${stage.leg} of ${stage.legs}`;
-  if (stage.leg <= 1 || aggregateLead === null) return base;
+  const base = `${stage.label}, leg ${stage.leg} of ${stage.legs}`;
+  if (stage.leg <= 1) return `${base}, round odds after week 1`;
+  if (aggregateLead === null) return base;
   return `${base}, ${leadText(aggregateLead)}`;
 }
 
@@ -69,9 +73,11 @@ export function leadText(lead: number): string {
 export function stageNote(stage: WeekStage | undefined, aggregateLead: number | null = null): string | null {
   if (!stage) return null;
   if (stage.kind !== 'game') return stage.label;
-  const legs = stage.legs > 1
-    ? `wk ${stage.leg}/${stage.legs}${stage.leg > 1 && aggregateLead !== null ? ` · ${shortLead(aggregateLead)}` : ''}`
-    : null;
+  const legs = stage.legs <= 1
+    ? null
+    : stage.leg <= 1
+      ? `leg 1/${stage.legs} · round odds after wk 1`
+      : `leg ${stage.leg}/${stage.legs}${aggregateLead !== null ? ` · ${shortLead(aggregateLead)}` : ''}`;
   const named = stage.section === 'consolation' || (stage.section === 'regular' && stage.label !== REGULAR_STAGE.label);
   if (named) return legs ? `${stage.label} · ${legs}` : stage.label;
   return legs;
@@ -80,4 +86,100 @@ export function stageNote(stage: WeekStage | undefined, aggregateLead: number | 
 function shortLead(lead: number): string {
   if (Math.abs(lead) < 0.05) return 'level';
   return `${lead > 0 ? 'up' : 'down'} ${Math.abs(lead).toFixed(1)}`;
+}
+
+/** One earlier week of a multi-week round: what each side scored in it. */
+export type LegScore = { week: number; me: number; them: number };
+
+/** A matchup as the ROUND stands: totals over every leg so far, and the legs one by one. */
+export type RoundView = {
+  me: number;
+  them: number;
+  /** Banked over earlier legs plus this week's projected final. */
+  projectedMe: number;
+  projectedThem: number;
+  /** "wk14 185.4–162.1 · wk15 0.0–0.0"; null in a one-week round or a first leg. */
+  split: string | null;
+};
+
+/**
+ * The scoreboard for a round that may span weeks.
+ *
+ * A two-week round is decided on the sum, so in its second week the score worth showing is the
+ * aggregate — the first week's points plus this week's as they come in — and the projection is
+ * the aggregate final. With no earlier legs this is just this week's numbers.
+ */
+export function roundView(
+  earlier: LegScore[] | undefined,
+  week: number,
+  now: { me: number; them: number; projectedMe: number; projectedThem: number },
+): RoundView {
+  const legs = earlier ?? [];
+  if (legs.length === 0) return { ...now, split: null };
+  const me = legs.reduce((s, l) => s + l.me, 0);
+  const them = legs.reduce((s, l) => s + l.them, 0);
+  return {
+    me: me + now.me,
+    them: them + now.them,
+    projectedMe: me + now.projectedMe,
+    projectedThem: them + now.projectedThem,
+    split: [...legs, { week, me: now.me, them: now.them }]
+      .map(l => `wk${l.week} ${l.me.toFixed(1)}–${l.them.toFixed(1)}`)
+      .join(' · '),
+  };
+}
+
+/** Points ahead from earlier legs: what a two-week round's second week starts from. */
+export function carriedLead(earlier: LegScore[] | undefined): number {
+  return (earlier ?? []).reduce((s, l) => s + l.me - l.them, 0);
+}
+
+/** The rounds that decide a title. */
+export const PLAYOFF_SECTIONS: readonly WeekSection[] = ['final', 'semi', 'quarter'];
+
+/**
+ * Which sections the headline figures — projected record, winning now, the rating strip — count.
+ *
+ * In a playoff week, the playoff games alone. Two toilet-bowl wins beside a lost semifinal is not
+ * a 2–1 week, and a placement game rated "solid" is not one of the games anyone is sweating, so
+ * the games that cannot win a title are counted on a line of their own instead. With no playoff
+ * game on, the regular season is the headline (consolation set aside, as above), and consolation
+ * games count only when they are all there is.
+ */
+export function headlineSections(present: Iterable<WeekSection>): Set<WeekSection> {
+  const all = new Set(present);
+  const playoff = PLAYOFF_SECTIONS.filter(s => all.has(s));
+  if (playoff.length) return new Set(playoff);
+  if (all.has('regular')) return new Set<WeekSection>(['regular']);
+  return all;
+}
+
+/** A section's games left out of the headline: "consolation 2.1–1.9". */
+export type SideRecord = { section: WeekSection; label: string; games: number; expectedWins: number };
+
+const SIDE_LABEL: Record<WeekSection, string> = {
+  final: 'final', semi: 'semifinals', quarter: 'quarterfinals', regular: 'regular season', consolation: 'consolation',
+};
+
+/** The record of each section the headline leaves out, in page order. */
+export function sideRecords(
+  games: { section: WeekSection; winProbability: number }[],
+  headline: Set<WeekSection>,
+): SideRecord[] {
+  return WEEK_SECTIONS
+    .filter(s => !headline.has(s))
+    .map(section => {
+      const inSection = games.filter(g => g.section === section);
+      return {
+        section,
+        label: SIDE_LABEL[section],
+        games: inSection.length,
+        expectedWins: inSection.reduce((sum, g) => sum + g.winProbability, 0),
+      };
+    })
+    .filter(r => r.games > 0);
+}
+
+export function sideRecordText(r: SideRecord): string {
+  return `${r.label} ${r.expectedWins.toFixed(1)}–${(r.games - r.expectedWins).toFixed(1)}`;
 }

@@ -37,6 +37,8 @@ type Props = {
   final?: boolean;
   /** Marks which side is the viewer, so a long list is scannable. */
   leftIsYou?: boolean;
+  /** One small line under everything: a two-week round's legs, "wk14 185.4–162.1 · wk15 0.0–0.0". */
+  footnote?: string | null;
 };
 
 function SideName({
@@ -82,7 +84,7 @@ function SideName({
 
 export default function MatchupScoreboard({
   leftName, rightName, leftScore, rightScore, leftProjected, rightProjected,
-  leftWinProbability, leftToPlay, rightToPlay, final = false, leftIsYou = false,
+  leftWinProbability, leftToPlay, rightToPlay, final = false, leftIsYou = false, footnote = null,
 }: Props) {
   const margin = leftScore - rightScore;
   const leftLeading = margin > 0;
@@ -95,7 +97,9 @@ export default function MatchupScoreboard({
           display: 'grid',
           // Names take the slack; the score block stays a fixed centred width so scores
           // line up vertically down the whole table rather than drifting with name length.
-          gridTemplateColumns: 'minmax(0, 1fr) 104px minmax(0, 1fr)',
+          // It may grow, never wrap: two three-digit scores (a late Sunday, or a two-week
+          // round's aggregate) are wider than 104px, and wrapped they read as two rows.
+          gridTemplateColumns: 'minmax(0, 1fr) minmax(104px, max-content) minmax(0, 1fr)',
           alignItems: 'center',
           columnGap: 1,
         }}
@@ -106,7 +110,7 @@ export default function MatchupScoreboard({
         />
 
         <Box sx={{ textAlign: 'center', lineHeight: 1.15 }}>
-          <Typography component="div" variant="body1" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          <Typography component="div" variant="body1" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             <Box component="span" sx={{ fontWeight: leftLeading ? 700 : 500 }}>
               {formatScore(leftScore)}
             </Box>
@@ -164,6 +168,16 @@ export default function MatchupScoreboard({
           {formatWinProbability(1 - leftWinProbability, final)}
         </Typography>
       </Box>
+      {footnote && (
+        <Typography
+          variant="caption"
+          color="text.disabled"
+          component="div"
+          sx={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
+        >
+          {footnote}
+        </Typography>
+      )}
     </Box>
   );
 }

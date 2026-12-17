@@ -23,7 +23,7 @@ import {
 } from '@/services/week/leagueFormat';
 import { RosterScore, eliminationProbabilities } from '@/services/week/choppedRisk';
 import { classifyWeek, earlierLegWeeks } from '@/services/week/playoffStage';
-import { REGULAR_STAGE, type WeekStage } from '@/services/week/weekSections';
+import { REGULAR_STAGE, carriedLead, type LegScore, type WeekStage } from '@/services/week/weekSections';
 import { calculateProjectedPoints } from '@/services/stats/lineupOptimizer';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import playerData from '../../../data/sleeper_players.json';
@@ -71,6 +71,8 @@ export type LeagueWeekOutlook = {
    * two-week round, which is decided on the sum — and `winProbability` already includes it.
    */
   carried?: number;
+  /** Each earlier week of this round, both sides' points: the round's scoreboard is built on them. */
+  earlier?: LegScore[];
 };
 
 /** A league with no game for me this week: a playoff bye, or knocked out. */
@@ -439,6 +441,7 @@ export async function buildWeeklyOutlook(
       status: statusFor(mine.remainingMinutes, scored, anyPlaying),
       stage: staged?.stage ?? REGULAR_STAGE,
       carried,
+      ...(staged?.earlier.length ? { earlier: staged.earlier } : {}),
     });
   }
 
@@ -516,10 +519,10 @@ async function stageOf(
   mine: MatchupMarket | undefined,
   userId: string,
   week: number,
-): Promise<{ stage: WeekStage; carried: number }> {
+): Promise<{ stage: WeekStage; carried: number; earlier: LegScore[] }> {
   const start = league.settings?.playoff_week_start ?? 0;
   if (!start || week < start || league.settings?.type === CHOPPED_LEAGUE_TYPE) {
-    return { stage: REGULAR_STAGE, carried: 0 };
+    return { stage: REGULAR_STAGE, carried: 0, earlier: [] };
   }
   const leagueId = league.league_id;
   let rosterId: number | null = mine ? (mine.a.ownerId === userId ? mine.a.rosterId : mine.b.rosterId) : null;
@@ -533,20 +536,17 @@ async function stageOf(
   ]);
   const stage = classifyWeek({ settings: league.settings, week, rosterId, winners, losers, hasGame: !!mine });
 
-  const earlier = earlierLegWeeks(stage, week);
-  if (!mine || earlier.length === 0) return { stage, carried: 0 };
+  const weeks = earlierLegWeeks(stage, week);
+  if (!mine || weeks.length === 0) return { stage, carried: 0, earlier: [] };
   const opponentId = mine.a.rosterId === rosterId ? mine.b.rosterId : mine.a.rosterId;
-  const legs = await Promise.all(earlier.map(w => SleeperService.getMatchups(leagueId, w)));
-  let carried = 0;
-  for (const leg of legs) {
-    for (const m of leg) {
-      // A commissioner's correction, where there is one, is the score that counts.
-      const pts = m.custom_points ?? m.points ?? 0;
-      if (m.roster_id === rosterId) carried += pts;
-      else if (m.roster_id === opponentId) carried -= pts;
-    }
-  }
-  return { stage, carried };
+  const legs = await Promise.all(weeks.map(w => SleeperService.getMatchups(leagueId, w)));
+  // A commissioner's correction, where there is one, is the score that counts.
+  const pointsOf = (leg: typeof legs[number], id: number | null) => {
+    const m = leg.find(x => x.roster_id === id);
+    return m ? (m.custom_points ?? m.points ?? 0) : 0;
+  };
+  const earlier = legs.map((leg, i) => ({ week: weeks[i], me: pointsOf(leg, rosterId), them: pointsOf(leg, opponentId) }));
+  return { stage, carried: carriedLead(earlier), earlier };
 }
 
 /**

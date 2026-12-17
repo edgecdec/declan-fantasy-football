@@ -27,7 +27,8 @@ import {
   WeeklyOutlook, buildRootingRows, buildWeeklyOutlook, playerName,
 } from '@/services/week/weeklyOutlook';
 import {
-  WEEK_SECTIONS, WEEK_SECTION_TITLE, WeekSection, stageSection, stageText,
+  WEEK_SECTIONS, WEEK_SECTION_TITLE, WeekSection, headlineSections, roundView, sideRecordText, sideRecords,
+  stageSection, stageText,
 } from '@/services/week/weekSections';
 import {
   LEAGUE_FORMATS,
@@ -513,7 +514,7 @@ type WeekRow = {
   lineup: LineupOnlyLeague | null;
   /** Which section of the page this game belongs to: a playoff round, regular season, consolation. */
   section: WeekSection;
-  /** "Semifinal, week 2 of 2, leading by 23.3" — null in the regular season, where it says nothing. */
+  /** "Semifinal, leg 2 of 2, leading by 23.3" — null in the regular season, where it says nothing. */
   stage: string | null;
 };
 
@@ -709,21 +710,31 @@ function MatchupTable({ rows }: { rows: WeekRow[] }) {
           );
         }
         const m = r.h2h!;
-        return m.opponent ? (
+        if (!m.opponent) return <Box component="span" sx={{ color: 'text.disabled' }}>no opponent this week</Box>;
+        // A two-week round is decided on the sum, so its second week shows the round: points
+        // over both weeks, the projected aggregate, and the two legs underneath.
+        const round = roundView(m.earlier, m.week, {
+          me: m.me.distribution.banked,
+          them: m.opponent.distribution.banked,
+          projectedMe: m.me.distribution.mean,
+          projectedThem: m.opponent.distribution.mean,
+        });
+        return (
           <MatchupScoreboard
             leftName="You"
             leftIsYou
             rightName={m.opponent.displayName}
-            leftScore={m.me.distribution.banked}
-            rightScore={m.opponent.distribution.banked}
-            leftProjected={m.me.distribution.mean}
-            rightProjected={m.opponent.distribution.mean}
+            leftScore={round.me}
+            rightScore={round.them}
+            leftProjected={round.projectedMe}
+            rightProjected={round.projectedThem}
             leftWinProbability={m.winProbability}
             leftToPlay={m.me.playersRemaining}
             rightToPlay={m.opponent.playersRemaining}
             final={m.status === 'final'}
+            footnote={round.split}
           />
-        ) : <Box component="span" sx={{ color: 'text.disabled' }}>no opponent this week</Box>;
+        );
       },
     },
     {
@@ -1168,9 +1179,23 @@ export default function WeekPage() {
    * project — surviving is not a win. `liveNow` and the rating strip DO include them, because
    * those describe rows on the page and elimination rows carry a rating and a status like any
    * other. Each label says what it counts, which is what keeps the asymmetry honest.
+   *
+   * In a playoff week the record and the strip count the PLAYOFF games only (`headline`, below):
+   * a toilet-bowl win is not a win that week in any sense a reader means, so consolation games
+   * get their own small record instead, and elimination leagues keep their own tile.
    */
-  const expectedWins = shownMatchups.reduce((s, m) => s + m.winProbability, 0);
-  const played = shownMatchups.length;
+  const headline = React.useMemo(
+    () => headlineSections(shownMatchups.map(m => stageSection(m.stage) ?? 'regular')),
+    [shownMatchups],
+  );
+  const headlineMatchups = shownMatchups.filter(m => headline.has(stageSection(m.stage) ?? 'regular'));
+  const expectedWins = headlineMatchups.reduce((s, m) => s + m.winProbability, 0);
+  const played = headlineMatchups.length;
+  const playoffOnly = [...headline].some(s => s !== 'regular' && s !== 'consolation');
+  const setAside = sideRecords(
+    shownMatchups.map(m => ({ section: stageSection(m.stage) ?? 'regular', winProbability: m.winProbability })),
+    headline,
+  );
   /*
    * Summed probabilities, so this is a COUNT of leagues, not a percentage: 1.0 means going out of
    * one league on average. With two chopped leagues it sits around a tenth, which is why it is
@@ -1270,9 +1295,16 @@ export default function WeekPage() {
                 <Typography variant="h4" sx={{ lineHeight: 1.2 }}>
                   {expectedWins.toFixed(1)}&ndash;{(played - expectedWins).toFixed(1)}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  across {played} matchup{played === 1 ? '' : 's'}
+                <Typography variant="caption" color="text.secondary" display="block">
+                  across {played} {playoffOnly ? 'playoff game' : 'matchup'}{played === 1 ? '' : 's'}
                 </Typography>
+                {setAside.length > 0 && (
+                  <Tooltip arrow title="Games that cannot win a title, kept out of the record above and the rating strip below.">
+                    <Typography variant="caption" color="text.secondary" sx={{ cursor: 'help' }}>
+                      {setAside.map(sideRecordText).join(' · ')}
+                    </Typography>
+                  </Tooltip>
+                )}
               </Box>
               {shownEliminations.length > 0 && (
                 <Box>
@@ -1319,8 +1351,12 @@ export default function WeekPage() {
               )}
             </Box>
             <Divider sx={{ my: 2 }} />
-            {/* weekRows, so the strip counts the same rows the Rating column rates. */}
-            <RatingBreakdown probabilities={weekRows.map(r => r.probability)} />
+            {/* weekRows, so the strip counts the same rows the Rating column rates — the headline
+                sections' rows, so it agrees with the record beside it. */}
+            <RatingBreakdown
+              probabilities={weekRows.filter(r => headline.has(r.section)).map(r => r.probability)}
+              noun={playoffOnly ? 'playoff games' : null}
+            />
           </Paper>
 
           {/* Above the tabs, because it scopes ALL of them — the matchup table, the rooting
