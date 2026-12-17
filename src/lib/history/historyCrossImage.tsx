@@ -176,18 +176,23 @@ const HERO_H = 110;
 const EXTREMES_H = 48;
 const TITLES_H = 44;
 
+/**
+ * Landscape, two columns: Discord fits a picture into about 550×350, so the old one-column card
+ * (760 by 1,500) showed at a quarter of its size. Side by side it is about 3:2 and fills the box.
+ */
+export const RIVALS_W = 1400;
+const RIVALS_GAP = 28;
+const COLS = { rank: 30, avatar: 34, name: 206, met: 58, record: 92, pct: 110, margin: 82, leagues: 68 } as const;
+const RIVALS_LEFT_W = Object.values(COLS).reduce((a, b) => a + b, 0);
+const RIVALS_RIGHT_W = RIVALS_W - PAD_X * 2 - RIVALS_LEFT_W - RIVALS_GAP;
+
 export function rivalsImageHeight(v: RivalsView): number {
   const rivals = Math.min(CARD_RIVALS, v.rivals.length);
   const leagues = Math.min(CARD_LEAGUES, v.leagues.length);
-  return 4 + HEADER_STRIP_H + HERO_H + TILES_H
-    + (rivals ? 34 + RIVAL_HEAD_H + rivals * RIVAL_ROW_H : 0)
-    + (v.best || v.worst ? EXTREMES_H : 0)
-    + 34 + leagues * LEAGUE_ROW_H + (v.leagues.length > leagues ? 30 : 0)
-    + (v.titleSeasons.length ? TITLES_H : 0)
-    + FOOTER_H + 10;
+  const left = (rivals ? 34 + RIVAL_HEAD_H + rivals * RIVAL_ROW_H : 0) + (v.best || v.worst ? EXTREMES_H : 0);
+  const right = 34 + leagues * LEAGUE_ROW_H + (v.leagues.length > leagues ? 30 : 0) + (v.titleSeasons.length ? TITLES_H : 0);
+  return 4 + HEADER_STRIP_H + Math.max(HERO_H, TILES_H) + 8 + Math.max(left, right) + FOOTER_H + 10;
 }
-
-const COLS = { rank: 30, avatar: 34, name: 238, met: 58, record: 92, pct: 110, margin: 82, leagues: 68 } as const;
 
 function RivalLine({ r, i, assets }: { r: RivalRow; i: number; assets: Record<string, string | null> }) {
   return (
@@ -207,7 +212,7 @@ function RivalLine({ r, i, assets }: { r: RivalRow; i: number; assets: Record<st
 }
 
 export function renderRivalsImage(v: RivalsView, assets: Record<string, string | null> = {}): ImageResponse {
-  const tileW = (INNER_W - 3 * 10) / 4;
+  const tileW = 196;
   const rivals = v.rivals.slice(0, CARD_RIVALS);
   const leagues = v.leagues.slice(0, CARD_LEAGUES);
   const head = (label: string, w: number, align: 'flex-start' | 'flex-end' | 'center' = 'flex-end') => (
@@ -220,72 +225,85 @@ export function renderRivalsImage(v: RivalsView, assets: Record<string, string |
     </div>
   );
   return renderCard(
-    <div style={{ display: 'flex', flexDirection: 'column', width: CARD_W }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width: RIVALS_W }}>
       <div style={{ display: 'flex', flexDirection: 'column', padding: `4px ${PAD_X}px 0` }}>
         <HeaderStrip league="Every league" status={`${span(v.meta)} · ${plural(v.meta.leagues, 'LEAGUE')} · ${plural(v.meta.seasons, 'SEASON')}`} tone="neutral" />
-        <div style={{ display: 'flex', alignItems: 'center', height: HERO_H, flexShrink: 0 }}>
-          <Avatar src={assets['avatar:who']} label={v.who.name} size={72} ring={C.sideA} />
-          <div style={{ display: 'flex', flexDirection: 'column', marginLeft: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <div style={{ fontSize: T.score, fontWeight: 700, color: C.text }}>{clip(v.who.name, 22)}</div>
-              <div style={{ display: 'flex', marginLeft: 12 }}><Trophies n={v.titles} size={18} /></div>
-            </div>
-            <div style={{ fontSize: T.body, color: C.muted, marginTop: 4 }}>
-              {`${rec(v.all)} all-time · ${rec(v.regular)} regular · ${rec(v.playoffs)} playoffs`}
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', height: TILES_H, flexShrink: 0 }}>
-          <Tile width={tileW} label="TITLES" value={String(v.titles)} colour={v.titles ? GOLD : C.text} sub={`${v.finals} final${v.finals === 1 ? '' : 's'}`} />
-          <Tile width={tileW} label="PLAYOFFS" value={`${v.playoffsMade} of ${v.playoffSeasons}`} sub={`${rec(v.playoffs)} in them`} />
-          <Tile width={tileW} label="LEAGUES" value={String(v.meta.leagues)} sub={`${v.meta.ended} ended · ${v.meta.seasons} seasons`} />
-          <Tile width={tileW} label="POINTS A GAME" value={f1(v.pointsPerGame)} sub="regular season" />
-        </div>
-        {rivals.length ? (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <SectionLabel text="MOST MET" right={`sorted by meetings, then win % · margin per meeting · ${v.opponents} opponents`} />
-            <div style={{ display: 'flex', alignItems: 'flex-end', height: RIVAL_HEAD_H, paddingBottom: 4, fontSize: 12, fontWeight: 700, color: C.dim, flexShrink: 0 }}>
-              {head('#', COLS.rank)}
-              {head('', COLS.avatar, 'flex-start')}
-              {head('MANAGER', COLS.name, 'flex-start')}
-              {head('MET', COLS.met)}
-              {head('W-L', COLS.record)}
-              {head('WIN %', COLS.pct, 'center')}
-              {head('MARGIN', COLS.margin)}
-              {head('LEAGUES', COLS.leagues)}
-            </div>
-            {rivals.map((r, i) => <RivalLine key={r.person.userId} r={r} i={i} assets={assets} />)}
-          </div>
-        ) : null}
-        {v.best || v.worst ? (
-          <div style={{ display: 'flex', alignItems: 'center', height: EXTREMES_H, flexShrink: 0 }}>
-            {v.best ? extreme('BEST AGAINST', v.best, C.good) : null}
-            {v.worst ? extreme('WORST AGAINST', v.worst, C.bad) : null}
-            <div style={{ display: 'flex', flex: 1, justifyContent: 'flex-end', fontSize: 12, color: C.dim }}>5+ meetings</div>
-          </div>
-        ) : null}
-        <SectionLabel text="LEAGUES" right="most seasons first · head-to-head record" />
-        {leagues.map((r, i) => <LeagueLine key={r.leagueId} r={r} i={i} pair={false} />)}
-        {v.leagues.length > leagues.length ? (
-          <div style={{ display: 'flex', alignItems: 'center', height: 30, fontSize: T.micro, color: C.muted, flexShrink: 0 }}>
-            {`+ ${v.leagues.length - leagues.length} more league${v.leagues.length - leagues.length === 1 ? '' : 's'}`}
-          </div>
-        ) : null}
-        {v.titleSeasons.length ? (
-          <div style={{ display: 'flex', alignItems: 'center', height: TITLES_H, flexShrink: 0, fontSize: T.small, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', fontWeight: 700, color: C.dim, marginRight: 10, fontSize: T.micro, flexShrink: 0 }}>TITLES</div>
-            {v.titleSeasons.slice(0, 3).map((t, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', marginRight: 14, flexShrink: 0 }}>
-                <Trophies n={1} size={13} />
-                <div style={{ marginLeft: 6 }}>{`${t.season} ${clip(t.league, 17)}`}</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: Math.max(HERO_H, TILES_H), flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <Avatar src={assets['avatar:who']} label={v.who.name} size={72} ring={C.sideA} />
+            <div style={{ display: 'flex', flexDirection: 'column', marginLeft: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <div style={{ fontSize: T.score, fontWeight: 700, color: C.text }}>{clip(v.who.name, 22)}</div>
+                <div style={{ display: 'flex', marginLeft: 12 }}><Trophies n={v.titles} size={18} /></div>
               </div>
-            ))}
-            {v.titleSeasons.length > 3 ? <div style={{ display: 'flex', flexShrink: 0 }}>{`+${v.titleSeasons.length - 3} more`}</div> : null}
+              <div style={{ fontSize: T.body, color: C.muted, marginTop: 4 }}>
+                {`${rec(v.all)} all-time · ${rec(v.regular)} regular · ${rec(v.playoffs)} playoffs`}
+              </div>
+            </div>
           </div>
-        ) : null}
+          <div style={{ display: 'flex', alignItems: 'center', height: TILES_H, paddingTop: 12 }}>
+            <Tile width={tileW} label="TITLES" value={String(v.titles)} colour={v.titles ? GOLD : C.text} sub={`${v.finals} final${v.finals === 1 ? '' : 's'}`} />
+            <div style={{ width: 10 }} />
+            <Tile width={tileW} label="PLAYOFFS" value={`${v.playoffsMade} of ${v.playoffSeasons}`} sub={`${rec(v.playoffs)} in them`} />
+            <div style={{ width: 10 }} />
+            <Tile width={tileW} label="LEAGUES" value={String(v.meta.leagues)} sub={`${v.meta.ended} ended · ${v.meta.seasons} seasons`} />
+            <div style={{ width: 10 }} />
+            <Tile width={tileW} label="POINTS A GAME" value={f1(v.pointsPerGame)} sub="regular season" />
+          </div>
+        </div>
+        <div style={{ display: 'flex', marginTop: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', width: RIVALS_LEFT_W, flexShrink: 0 }}>
+            {rivals.length ? (
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <SectionLabel text="MOST MET" right={`by meetings, then win % · margin per meeting · ${v.opponents} opponents`} />
+                <div style={{ display: 'flex', alignItems: 'flex-end', height: RIVAL_HEAD_H, paddingBottom: 4, fontSize: 12, fontWeight: 700, color: C.dim, flexShrink: 0 }}>
+                  {head('#', COLS.rank)}
+                  {head('', COLS.avatar, 'flex-start')}
+                  {head('MANAGER', COLS.name, 'flex-start')}
+                  {head('MET', COLS.met)}
+                  {head('W-L', COLS.record)}
+                  {head('WIN %', COLS.pct, 'center')}
+                  {head('MARGIN', COLS.margin)}
+                  {head('LEAGUES', COLS.leagues)}
+                </div>
+                {rivals.map((r, i) => <RivalLine key={r.person.userId} r={r} i={i} assets={assets} />)}
+              </div>
+            ) : null}
+            {v.best || v.worst ? (
+              <div style={{ display: 'flex', alignItems: 'center', height: EXTREMES_H, flexShrink: 0 }}>
+                {v.best ? extreme('BEST AGAINST', v.best, C.good) : null}
+                {v.worst ? extreme('WORST AGAINST', v.worst, C.bad) : null}
+                <div style={{ display: 'flex', flex: 1, justifyContent: 'flex-end', fontSize: 12, color: C.dim }}>5+ meetings</div>
+              </div>
+            ) : null}
+          </div>
+          <div style={{ width: RIVALS_GAP, flexShrink: 0 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', width: RIVALS_RIGHT_W, flexShrink: 0 }}>
+            <SectionLabel text="LEAGUES" right="most seasons first · head-to-head record" />
+            {leagues.map((r, i) => <LeagueLine key={r.leagueId} r={r} i={i} pair={false} />)}
+            {v.leagues.length > leagues.length ? (
+              <div style={{ display: 'flex', alignItems: 'center', height: 30, fontSize: T.micro, color: C.muted, flexShrink: 0 }}>
+                {`+ ${v.leagues.length - leagues.length} more league${v.leagues.length - leagues.length === 1 ? '' : 's'}`}
+              </div>
+            ) : null}
+            {v.titleSeasons.length ? (
+              <div style={{ display: 'flex', alignItems: 'center', height: TITLES_H, flexShrink: 0, fontSize: T.small, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', fontWeight: 700, color: C.dim, marginRight: 10, fontSize: T.micro, flexShrink: 0 }}>TITLES</div>
+                {v.titleSeasons.slice(0, 2).map((t, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', marginRight: 14, flexShrink: 0 }}>
+                    <Trophies n={1} size={13} />
+                    <div style={{ marginLeft: 6 }}>{`${t.season} ${clip(t.league, 20)}`}</div>
+                  </div>
+                ))}
+                {v.titleSeasons.length > 2 ? <div style={{ display: 'flex', flexShrink: 0 }}>{`+${v.titleSeasons.length - 2} more`}</div> : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
       </div>
       <NoteFooter lines={crossFootnote(v.meta)} />
     </div>,
     rivalsImageHeight(v),
+    RIVALS_W,
   );
 }

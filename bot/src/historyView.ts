@@ -133,14 +133,16 @@ export function historySummary(v: HistoryView): string {
 /** One league's link; the cross-league views are about no league in particular, so they have none. */
 const link = (v: HistoryView) => ('leagueId' in v.meta ? { url: `${SLEEPER_LEAGUE}/${v.meta.leagueId}/matchup` } : {});
 
-export function historyImageEmbed(v: HistoryView, fileName: string): APIEmbed {
-  return {
-    title: historyTitle(v),
-    ...link(v),
-    color: COLOR,
-    description: historySummary(v),
-    image: { url: `attachment://${fileName}` },
-  };
+/**
+ * The text above a card sent as a plain attachment: any note, the title (linked to the league when
+ * there is one) and the one-line summary. A plain attachment is drawn in a box of about 550×350,
+ * where an embed's image gets 400×300, so the dense cards go this way. `<…>` inside the link keeps
+ * Discord from adding a preview of the league page under the card.
+ */
+export function historyCaption(v: HistoryView, note = ''): string {
+  const title = historyTitle(v).replace(/[[\]]/g, '');
+  const url = 'leagueId' in v.meta ? `${SLEEPER_LEAGUE}/${v.meta.leagueId}/matchup` : null;
+  return [note, url ? `**[${title}](<${url}>)**` : `**${title}**`, historySummary(v)].filter(Boolean).join('\n');
 }
 
 const capped = (lines: string[]) =>

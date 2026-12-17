@@ -1,6 +1,6 @@
 import type { ImageResponse } from 'next/og';
 import {
-  Avatar, C, CARD_W, FOOTER_H, Footer, HEADER_STRIP_H, HeaderStrip, INNER_W, ManagerName, PAD_X, T, clip, renderCard,
+  Avatar, C, CARD_W, FOOTER_H, Footer, HEADER_STRIP_H, HeaderStrip, INNER_W, ManagerName, PAD_X, StatusPill, T, clip, renderCard,
 } from '@/lib/betting/imageKit';
 import { avatarUrl } from '@/lib/betting/imageAssets';
 import { ordinal } from '@/lib/betting/leagueList';
@@ -113,11 +113,53 @@ export function Trophies({ n, size = 14 }: { n: number; size?: number }) {
 
 // ---------------------------------------------------------------- the grid
 
-/** Cell size for N managers: as big as the width allows, never so small a record will not fit. */
-export function matrixLayout(n: number): { cell: number; left: number; font: number } {
-  const MIN_LEFT = 256;
-  const cell = Math.max(30, Math.min(58, Math.floor((INNER_W - MIN_LEFT) / Math.max(1, n))));
-  return { cell, left: INNER_W - cell * n, font: cell >= 40 ? T.small : T.micro };
+/**
+ * Discord fits a message's picture into a box of about 550×350 (an embed's into 400×300), so a tall
+ * card is shrunk to the box's height and its text with it. The grid is therefore drawn near the
+ * box's shape: rows sized by how many managers there are, and the card as wide as that height
+ * wants, within limits, so a big league gets wide cells rather than tiny ones.
+ */
+const MATRIX_ASPECT = 1.5;
+const MATRIX_MAX_W = 1240;
+const MIN_CELL_W = 54, MAX_CELL_W = 96;
+const NAME_W = 196, TITLES_W = 40, REC_W = 76;
+const MATRIX_TOP_H = 64;
+const GRID_HEAD_H = 50;
+const LEGEND_H = 44;
+
+export type MatrixLayout = {
+  /** The whole card. */
+  width: number;
+  /** One manager's row, and the height of a cell. */
+  row: number;
+  cellW: number;
+  /** Everything left of the cells: avatar, name, titles, record. */
+  left: number;
+  font: number;
+  avatar: number;
+  headAvatar: number;
+};
+
+export function matrixImageHeight(n: number): number {
+  return 4 + MATRIX_TOP_H + GRID_HEAD_H + n * matrixRow(n) + LEGEND_H + FOOTER_H + 8;
+}
+
+const matrixRow = (n: number) => (n <= 6 ? 56 : n <= 9 ? 50 : n <= 12 ? 46 : 42);
+
+export function matrixLayout(n: number): MatrixLayout {
+  const row = matrixRow(n);
+  const avatar = row - 16;
+  const left = 3 + avatar + 12 + NAME_W + TITLES_W + REC_W;
+  const cols = Math.max(1, n);
+  const aimed = Math.min(MATRIX_MAX_W, Math.max(CARD_W, Math.round(MATRIX_ASPECT * matrixImageHeight(n))));
+  const room = Math.max(aimed, PAD_X * 2 + left + cols * MIN_CELL_W) - PAD_X * 2 - left;
+  const cellW = Math.min(MAX_CELL_W, Math.floor(room / cols));
+  return {
+    width: Math.max(CARD_W, PAD_X * 2 + left + cols * cellW), row, cellW, left,
+    // As big as the row allows, but "10-10" (about 2.9 em) must still fit the cell.
+    font: Math.min(row >= 50 ? 21 : row >= 46 ? 20 : 19, Math.floor((cellW - 8) / 2.9)),
+    avatar, headAvatar: Math.min(36, cellW - 14),
+  };
 }
 
 /** Diverging fill: green when the row wins more, red when it loses more, stronger the further from even. */
@@ -129,31 +171,36 @@ export function cellFill(r: Record3, faint: boolean): string {
   return `rgba(${rgb},${alpha.toFixed(2)})`;
 }
 
-const GRID_HEAD_H = 30;
-const LEGEND_H = 44;
-
-export function matrixImageHeight(n: number): number {
-  return 4 + HEADER_STRIP_H + TITLE_H + GRID_HEAD_H + n * matrixLayout(n).cell + LEGEND_H + FOOTER_H + 8;
+export function matrixAssetUrls(v: MatrixView): Record<string, string | null> {
+  return Object.fromEntries(v.managers.map(m => [`avatar:${m.userId}`, avatarUrl(m.avatar)]));
 }
 
-export function renderMatrixImage(v: MatrixView): ImageResponse {
+export function renderMatrixImage(v: MatrixView, assets: Record<string, string | null> = {}): ImageResponse {
   const n = v.managers.length;
-  const { cell, left, font } = matrixLayout(n);
+  const { width, row, cellW, left, font, avatar, headAvatar } = matrixLayout(n);
   const me = v.who ? v.managers.findIndex(m => m.userId === v.who!.userId) : -1;
-  const recW = 64, rankW = 24, titleW = 34;
-  const nameW = left - recW - rankW - titleW - 8;
-  const nameMax = Math.max(8, Math.floor(nameW / 9.5));
   const faintLine = faintBelow(v.cells);
+  const pic = (m: { userId: string }) => assets[`avatar:${m.userId}`] ?? null;
+
+  const top = (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: MATRIX_TOP_H, flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div style={{ fontSize: T.title, fontWeight: 700, color: C.text, whiteSpace: 'nowrap' }}>{clip(v.meta.leagueName, 30)}</div>
+        <div style={{ fontSize: T.small, color: C.muted, marginTop: 2, whiteSpace: 'nowrap' }}>head-to-head, all time · each row&apos;s record against each column</div>
+      </div>
+      <StatusPill text={span(v.meta)} tone="neutral" />
+    </div>
+  );
 
   const head = (
-    <div style={{ display: 'flex', height: GRID_HEAD_H, alignItems: 'flex-end', paddingBottom: 4 }}>
+    <div style={{ display: 'flex', height: GRID_HEAD_H, alignItems: 'flex-end', paddingBottom: 6 }}>
       <div style={{ display: 'flex', width: left, flexShrink: 0, fontSize: T.micro, fontWeight: 700, color: C.dim }}>
-        <div style={{ display: 'flex', width: rankW + nameW + titleW }}>MANAGER</div>
-        <div style={{ display: 'flex', width: recW, justifyContent: 'flex-end', paddingRight: 8 }}>W-L</div>
+        <div style={{ display: 'flex', width: left - REC_W }}>MANAGER</div>
+        <div style={{ display: 'flex', width: REC_W, justifyContent: 'flex-end', paddingRight: 10 }}>W-L</div>
       </div>
       {v.managers.map((m, j) => (
-        <div key={m.userId} style={{ display: 'flex', width: cell, justifyContent: 'center', fontSize: T.micro, fontWeight: 700, color: j === me ? C.sideA : C.dim, flexShrink: 0 }}>
-          {String(j + 1)}
+        <div key={m.userId} style={{ display: 'flex', width: cellW, justifyContent: 'center', flexShrink: 0 }}>
+          <Avatar src={pic(m)} label={m.name} size={headAvatar} ring={j === me ? C.sideA : undefined} />
         </div>
       ))}
     </div>
@@ -162,21 +209,21 @@ export function renderMatrixImage(v: MatrixView): ImageResponse {
   const rows = v.managers.map((m, i) => {
     const mine = i === me;
     return (
-      <div key={m.userId} style={{ display: 'flex', height: cell, alignItems: 'center', flexShrink: 0, backgroundColor: mine ? 'rgba(88,101,242,0.16)' : i % 2 ? C.rowAlt : 'transparent' }}>
-        <div style={{ display: 'flex', alignItems: 'center', width: left, height: cell, flexShrink: 0, borderLeft: `3px solid ${mine ? C.sideA : 'transparent'}` }}>
-          <div style={{ display: 'flex', width: rankW - 3, justifyContent: 'flex-end', paddingRight: 6, fontSize: T.micro, fontWeight: 700, color: mine ? C.sideA : C.dim }}>{String(i + 1)}</div>
-          <div style={{ display: 'flex', width: nameW, fontSize: T.small, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{clip(m.name, nameMax)}</div>
-          <div style={{ display: 'flex', width: titleW, justifyContent: 'flex-start' }}><Trophies n={m.titles} size={13} /></div>
-          <div style={{ display: 'flex', flexDirection: 'column', width: recW, alignItems: 'flex-end', paddingRight: 8 }}>
-            <div style={{ fontSize: T.micro, fontWeight: 700, color: C.text }}>{rec(m.record)}</div>
+      <div key={m.userId} style={{ display: 'flex', height: row, alignItems: 'center', flexShrink: 0, backgroundColor: mine ? 'rgba(88,101,242,0.16)' : i % 2 ? C.rowAlt : 'transparent' }}>
+        <div style={{ display: 'flex', alignItems: 'center', width: left, height: row, flexShrink: 0, borderLeft: `3px solid ${mine ? C.sideA : 'transparent'}` }}>
+          <div style={{ display: 'flex', width: avatar + 12, paddingLeft: 4 }}>
+            <Avatar src={pic(m)} label={m.name} size={avatar} ring={mine ? C.sideA : undefined} />
           </div>
+          <div style={{ display: 'flex', width: NAME_W, fontSize: 19, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{clip(m.name, 17)}</div>
+          <div style={{ display: 'flex', width: TITLES_W }}><Trophies n={m.titles} size={14} /></div>
+          <div style={{ display: 'flex', width: REC_W, justifyContent: 'flex-end', paddingRight: 10, fontSize: T.body, fontWeight: 700, color: C.text }}>{rec(m.record)}</div>
         </div>
         {v.cells[i].map((c, j) => {
           const diag = i === j;
           const faint = c ? games3(c) < faintLine : false;
           const ring = (i === me || j === me) && !diag;
           return (
-            <div key={j} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: cell - 2, height: cell - 2, margin: 1, borderRadius: 4, flexShrink: 0,
+            <div key={j} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: cellW - 4, height: row - 4, margin: 2, borderRadius: 5, flexShrink: 0,
               backgroundColor: diag ? C.bg : c ? cellFill(c, faint) : 'transparent',
               border: ring ? `1px solid rgba(88,101,242,0.75)` : '1px solid transparent',
               fontSize: font, fontWeight: 700, color: !c ? C.dim : faint ? C.muted : C.text, whiteSpace: 'nowrap' }}>
@@ -192,10 +239,9 @@ export function renderMatrixImage(v: MatrixView): ImageResponse {
     <div style={{ display: 'flex', width: 120, height: 10, borderRadius: 5, backgroundImage: 'linear-gradient(90deg, rgba(255,92,114,0.85), rgba(135,146,171,0.25), rgba(59,227,126,0.85))', margin: '0 8px' }} />
   );
   return renderCard(
-    <div style={{ display: 'flex', flexDirection: 'column', width: CARD_W }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width }}>
       <div style={{ display: 'flex', flexDirection: 'column', padding: `4px ${PAD_X}px 0` }}>
-        <HeaderStrip league={v.meta.leagueName} status={span(v.meta)} tone="neutral" />
-        <Title text="Head-to-head, all time" sub="each row's record against each column" />
+        {top}
         {head}
         {rows}
         <div style={{ display: 'flex', alignItems: 'center', height: LEGEND_H, fontSize: T.micro, color: C.muted }}>
@@ -207,6 +253,7 @@ export function renderMatrixImage(v: MatrixView): ImageResponse {
       {leagueNote(v.meta)}
     </div>,
     matrixImageHeight(n),
+    width,
   );
 }
 

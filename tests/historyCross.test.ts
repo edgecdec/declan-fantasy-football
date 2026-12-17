@@ -6,7 +6,7 @@ import path from 'node:path';
 import { compactSeason, type MatchupLike, type SeasonHistory } from '@/lib/history/historyGames';
 import { crossRivalryView, MIN_RIVAL_MEETINGS, rivalsView, sharedChains, type ChainSeasons, type LeagueStub } from '@/lib/history/historyCross';
 import {
-  crossFootnote, crossRivalryImageHeight, renderCrossRivalryImage, renderRivalsImage, rivalsImageHeight, statusTag,
+  RIVALS_W, crossFootnote, crossRivalryImageHeight, renderCrossRivalryImage, renderRivalsImage, rivalsImageHeight, statusTag,
 } from '@/lib/history/historyCrossImage';
 import { makePacer } from '@/lib/history/historyPace';
 import { parseHistoryRequest } from '@/lib/history/historyRequest';
@@ -232,7 +232,8 @@ test('cross-league cards render at their computed heights', async () => {
   const a = await png(renderCrossRivalryImage(x));
   assert.deepEqual([a.w, a.h], [CARD_W, crossRivalryImageHeight(x)]);
   const r = rivalsView(DATA, 'ann')!;
-  assert.equal((await png(renderRivalsImage(r))).h, rivalsImageHeight(r));
+  const b = await png(renderRivalsImage(r));
+  assert.deepEqual([b.w, b.h], [RIVALS_W, rivalsImageHeight(r)]);
 });
 
 test('bot: titles, the line beside the card, and a text version inside one embed', () => {

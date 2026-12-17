@@ -4,7 +4,7 @@ import { fetchImages } from '@/lib/betting/imageAssets';
 import { crossRivalryAssetUrls, renderCrossRivalryImage, renderRivalsImage, rivalsAssetUrls } from '@/lib/history/historyCrossImage';
 import { loadCrossView, loadHistoryView } from '@/lib/history/historyData';
 import {
-  careerAssetUrls, leagueAssetUrls, renderCareerImage, renderLeagueImage, renderMatrixImage, renderRivalryImage, rivalryAssetUrls,
+  careerAssetUrls, leagueAssetUrls, matrixAssetUrls, renderCareerImage, renderLeagueImage, renderMatrixImage, renderRivalryImage, rivalryAssetUrls,
 } from '@/lib/history/historyImage';
 import { parseHistoryRequest } from '@/lib/history/historyRequest';
 
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   const { status, body } = await loadHistoryView(req.leagueId, req.view, req.who, req.opponent);
   if (status !== 200) return NextResponse.json(body, { status });
   switch (body.view) {
-    case 'matrix': return renderMatrixImage(body);
+    case 'matrix': return renderMatrixImage(body, await fetchImages(matrixAssetUrls(body)));
     case 'rivalry': return renderRivalryImage(body, await fetchImages(rivalryAssetUrls(body)));
     case 'league': return renderLeagueImage(body, await fetchImages(leagueAssetUrls(body)));
     case 'career': return renderCareerImage(body, await fetchImages(careerAssetUrls(body)));

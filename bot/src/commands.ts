@@ -76,7 +76,7 @@ import { overviewImageEmbed, renderLuckOverview, renderPlayoffsOverview } from '
 import { renderWeekText, weekImageEmbeds } from './weekView';
 import { messages, renderLeagues, resolvePlayer, searchPlayers, type IndexPlayer } from './leaguesView';
 import {
-  historyImageEmbed, leagueChoices, managerChoices, opponentChoices, planHistory, renderHistoryText, type HistoryPick,
+  historyCaption, leagueChoices, managerChoices, opponentChoices, planHistory, renderHistoryText, type HistoryPick,
 } from './historyView';
 import type { FormatFilter, StatusFilter } from '@/lib/betting/leagueList';
 import playerIndex from '../../data/player_index.json';
@@ -1276,7 +1276,9 @@ async function handleHistory(i: ChatInputCommandInteraction): Promise<void> {
   const name = `history-${view}.png`;
   const image = await fetchLeagueHistoryImage(leagueId, view, who, opponent);
   if (image.ok) {
-    await i.editReply({ content: note, embeds: [historyImageEmbed(res.data, name)], files: [new AttachmentBuilder(image.data, { name })], allowedMentions: { parse: [] } });
+    // A plain attachment, not an embed's image: Discord draws it at up to about 550×350 rather
+    // than 400×300, and these cards are dense. The title and summary go above it as text.
+    await i.editReply({ content: historyCaption(res.data, note), embeds: [], files: [new AttachmentBuilder(image.data, { name })], allowedMentions: { parse: [] } });
     return;
   }
   console.error('[bot] history image failed:', image.error);

@@ -13,7 +13,7 @@ import { CARD_W } from '@/lib/betting/imageKit';
 import type { BracketMatch } from '@/lib/betting/playoffBracket';
 import type { Record3 } from '@/lib/history/historyTypes';
 import {
-  footerText, historyImageEmbed, historySummary, leagueChoices, managerChoices, renderHistoryText,
+  footerText, historyCaption, historySummary, historyTitle, leagueChoices, managerChoices, renderHistoryText,
 } from '../bot/src/historyView';
 
 /**
@@ -303,11 +303,19 @@ test('the grid card: a PNG as tall as its rows, for four managers and for fiftee
   for (const d of [data, bigLeague(15, 3)]) {
     const v = matrixView(d, d.seasons[0].rows[0].owner);
     const { w, h } = await png(renderMatrixImage(v));
-    assert.equal(w, CARD_W);
+    assert.equal(w, matrixLayout(v.managers.length).width);
     assert.equal(h, matrixImageHeight(v.managers.length));
   }
-  assert.ok(matrixLayout(15).cell >= 30, 'a record still fits');
-  assert.ok(matrixLayout(4).cell <= 58);
+  // Drawn near Discord's 550×350 box: wide enough for a big league, never narrower than the other cards.
+  for (const n of [4, 8, 11, 15, 20]) {
+    const l = matrixLayout(n);
+    assert.ok(l.width >= CARD_W && l.width <= Math.max(1240, 2 * 24 + l.left + n * 54), `width for ${n}`);
+    assert.ok(l.cellW >= 54, `"10-10" fits for ${n}`);
+    assert.ok(l.headAvatar >= 28 && l.headAvatar <= l.cellW - 14, `header avatars do not touch for ${n}`);
+    assert.ok(l.width === CARD_W || l.width / matrixImageHeight(n) <= 1.6, `drawn wider only as far as the box for ${n}`);
+  }
+  assert.ok(matrixLayout(11).width > CARD_W, 'a big league is drawn wider');
+  assert.equal(matrixLayout(4).width >= CARD_W, true);
   assert.equal(faintBelow([[null, { w: 1, l: 1, t: 0 }]]), 2, 'a young league fades only below its most-played pair');
   assert.equal(faintBelow([[{ w: 5, l: 4, t: 0 }]]), 4);
   assert.match(cellFill({ w: 3, l: 1, t: 0 }, false), /^rgba\(59,227,126,/);
@@ -327,9 +335,13 @@ test('rivalry, champions and career cards render at their computed heights', asy
 test('bot: a short line beside each card, and a text version that fits one embed even for a deep league', () => {
   const v = matrixView(data, 'ann');
   assert.match(historySummary(v), /^\*\*Ann New\*\* \d+-\d+/);
-  const embed = historyImageEmbed(v, 'history-matrix.png');
-  assert.equal(embed.image?.url, 'attachment://history-matrix.png');
-  assert.equal(embed.url, 'https://sleeper.com/leagues/L2025/matchup');
+  // Sent as a plain attachment, so the title and summary are the message text above it.
+  const caption = historyCaption(v, 'a note').split('\n');
+  assert.equal(caption[0], 'a note');
+  assert.equal(caption[1], `**[${historyTitle(v)}](<https://sleeper.com/leagues/L2025/matchup>)**`);
+  assert.equal(caption[2], historySummary(v));
+  assert.equal(historyCaption(v).split('\n').length, 2, 'no note, no blank line');
+  assert.ok(!historyCaption({ ...v, meta: { ...v.meta, leagueName: 'A [b] league' } }).includes('[b]'), 'brackets would break the link');
   assert.match(historySummary(rivalryView(data, 'ann', 'bob')), /^\*\*2-1\*\* all-time \(regular 2-0, playoffs 0-1\) · streak W1/);
 
   const deep = bigLeague(25, 20);

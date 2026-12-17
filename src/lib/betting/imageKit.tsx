@@ -242,13 +242,13 @@ export function Footer({ left, note }: { left?: ReactNode; note?: string }) {
  * The card itself. A soft gradient behind the header so the top of every card reads as a header
  * without a hard rule, then the body on the flat background.
  */
-export function renderCard(children: ReactNode, height: number): ImageResponse {
+export function renderCard(children: ReactNode, height: number, width: number = CARD_W): ImageResponse {
   return new ImageResponse(
     (
-      <div style={{ display: 'flex', flexDirection: 'column', width: CARD_W, height, backgroundColor: C.bg, backgroundImage: `linear-gradient(180deg, ${C.headerTop} 0px, ${C.bg} 220px)`, fontFamily: 'Geist' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', width, height, backgroundColor: C.bg, backgroundImage: `linear-gradient(180deg, ${C.headerTop} 0px, ${C.bg} 220px)`, fontFamily: 'Geist' }}>
         {children}
       </div>
     ),
-    { width: CARD_W, height, fonts: loadFonts() },
+    { width, height, fonts: loadFonts() },
   );
 }
