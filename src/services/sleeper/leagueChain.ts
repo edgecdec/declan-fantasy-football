@@ -157,16 +157,18 @@ async function loadSeason(league: SleeperLeague, brackets: boolean): Promise<Cha
       SleeperService.getWinnersBracket(league.league_id),
       brackets ? SleeperService.getLosersBracket(league.league_id) : Promise.resolve(undefined),
     ]);
+    // Sleeper answers JSON null, not [], for a guillotine league's brackets.
+    const asList = <T,>(x: T[] | null | undefined): T[] => (Array.isArray(x) ? x : []);
     const value: ChainSeason = {
       league,
       season: league.season,
-      rosters,
-      users,
-      ...ownerMaps(rosters, users),
-      winnersBracket,
-      ...(brackets ? { losersBracket } : {}),
+      rosters: asList(rosters),
+      users: asList(users),
+      ...ownerMaps(asList(rosters), asList(users)),
+      winnersBracket: asList(winnersBracket),
+      ...(brackets ? { losersBracket: asList(losersBracket) } : {}),
     };
-    const ttlMs = !isFinished(league) ? LIVE_TTL_MS : rosters.length === 0 ? INCOMPLETE_TTL_MS : Infinity;
+    const ttlMs = !isFinished(league) ? LIVE_TTL_MS : value.rosters.length === 0 ? INCOMPLETE_TTL_MS : Infinity;
     return { value, ttlMs };
   });
 }
@@ -210,8 +212,9 @@ export async function getLeagueLineage(
 export function lastScoredWeek(season: Pick<ChainSeason, 'league' | 'winnersBracket'>, nflState: SleeperNflState): number {
   const league = season.league;
   const playoffStart = league.settings?.playoff_week_start || DEFAULT_REGULAR_SEASON_WEEKS + 1;
-  const rounds = season.winnersBracket.length > 0
-    ? Math.max(...season.winnersBracket.map((m) => m.r))
+  const bracket = Array.isArray(season.winnersBracket) ? season.winnersBracket : [];
+  const rounds = bracket.length > 0
+    ? Math.max(...bracket.map((m) => m.r))
     : DEFAULT_PLAYOFF_ROUNDS;
   // Rounds can be two weeks each (playoff_round_type 2; Forever League's run weeks 12-17) or
   // have a two-week final (1), so the last playoff week is not start + rounds - 1.
