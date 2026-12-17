@@ -36,6 +36,8 @@ function LeagueDrilldownContent() {
   const currentTab = (searchParams.get('tab') as TabValue) || 'efficiency';
 
   const [leagueName, setLeagueName] = React.useState('');
+  // Best ball: Sleeper picks every lineup from the actual scores, so nobody makes a start/sit call.
+  const [bestBall, setBestBall] = React.useState(false);
   const [benchmarkResult, setBenchmarkResult] = React.useState<LeagueBenchmarkResult | null>(null);
   const [decisionSummaries, setDecisionSummaries] = React.useState<SeasonDecisionSummary[]>([]);
   const [loadingEff, setLoadingEff] = React.useState(false);
@@ -49,7 +51,10 @@ function LeagueDrilldownContent() {
   // Fetch league name
   React.useEffect(() => {
     SleeperService.getLeague(leagueId).then(l => {
-      if (l) setLeagueName(l.name);
+      if (l) {
+        setLeagueName(l.name);
+        setBestBall(Number(l.settings?.best_ball) === 1);
+      }
     });
   }, [leagueId]);
 
@@ -128,7 +133,9 @@ function LeagueDrilldownContent() {
           )}
           {!loadingDec && decisionSummaries.length === 0 && (
             <Typography color="text.secondary" sx={{ textAlign: 'center', py: 8 }}>
-              No start/sit decision data available for this league.
+              {bestBall
+                ? 'This is a best-ball league: Sleeper sets every lineup from the actual scores, so there are no start/sit decisions to grade.'
+                : 'No start/sit decision data available for this league.'}
             </Typography>
           )}
         </>

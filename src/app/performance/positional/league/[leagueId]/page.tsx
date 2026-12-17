@@ -13,12 +13,6 @@ import {
   ToggleButtonGroup,
   Paper,
   Alert,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Avatar,
   Tooltip,
   Modal,
@@ -28,7 +22,9 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import { useUser } from '@/context/UserContext';
 import { SleeperService, SleeperLeague } from '@/services/sleeper/sleeperService';
-import { analyzePositionalBenchmarks, LeagueBenchmarkResult, PositionStats } from '@/services/stats/positionalBenchmarks';
+import { analyzePositionalBenchmarks, LeagueBenchmarkResult, OFFENCE_POSITIONS, PositionStats } from '@/services/stats/positionalBenchmarks';
+import DataTable, { type Column } from '@/components/common/DataTable';
+import { ALL_ROWS } from '@/components/common/tableSort';
 import PageHeader from '@/components/common/PageHeader';
 import SkillProfileChart, { AggregatePositionStats } from '@/components/performance/SkillProfileChart';
 import PlayerImpactList, { PlayerImpact } from '@/components/performance/PlayerImpactList';
@@ -36,7 +32,10 @@ import SmartTable, { SmartColumn } from '@/components/common/SmartTable';
 import { getPositionColor } from '@/constants/colors';
 import StartsTooltip from '@/components/performance/StartsTooltip';
 
-const VALID_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
+/** Every season's positions in display order: the offence, then any IDP groups a season scored. */
+function positionsOf(results: LeagueBenchmarkResult[]): string[] {
+  return Array.from(new Set(results.flatMap(r => r.positions ?? OFFENCE_POSITIONS)));
+}
 
 type LeagueHeatmapData = {
   userId: string;
@@ -63,6 +62,7 @@ export default function LeaguePositionalPage() {
   const [aggData, setAggData] = React.useState<AggregatePositionStats[]>([]);
   const [impacts, setImpacts] = React.useState<PlayerImpact[]>([]);
   const [heatmapData, setHeatmapData] = React.useState<LeagueHeatmapData[]>([]);
+  const [positions, setPositions] = React.useState<string[]>(OFFENCE_POSITIONS);
   const [allHistoryImpacts, setAllHistoryImpacts] = React.useState<SeasonPlayerImpact[]>([]);
   const [metric, setMetric] = React.useState<'total' | 'efficiency'>('efficiency');
   const [showImpactModal, setShowImpactModal] = React.useState(false);
@@ -141,6 +141,9 @@ export default function LeaguePositionalPage() {
       setHeatmapData([]);
       return;
     }
+
+    const VALID_POSITIONS = positionsOf(results);
+    setPositions(VALID_POSITIONS);
 
     // 1. Aggregate Skill Profile (Current User)
     const sums = {
@@ -321,6 +324,51 @@ export default function LeaguePositionalPage() {
     setHeatmapData(heatmap);
   };
 
+  const heatmapColumns = React.useMemo<Column<LeagueHeatmapData>[]>(() => {
+    const valueOf = (m: LeagueHeatmapData, p: string) =>
+      metric === 'total' ? m.stats[p]?.diffTotal ?? 0 : m.stats[p]?.diffEff ?? 0;
+    const range = metric === 'total' ? 10 : 3;
+    return [
+      {
+        id: 'displayName',
+        label: 'Manager',
+        render: m => (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Avatar src={`https://sleepercdn.com/avatars/${m.avatar}`} sx={{ width: 24, height: 24 }} />
+            <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>{m.displayName}</Typography>
+          </Box>
+        ),
+      },
+      ...positions.map<Column<LeagueHeatmapData>>(p => ({
+        id: `stats.${p}`,
+        label: p,
+        align: 'center',
+        sortValue: m => valueOf(m, p),
+        render: m => {
+          const val = valueOf(m, p);
+          const intensity = Math.min(Math.abs(val) / range, 1);
+          const bg = val > 0 ? `rgba(76, 175, 80, ${intensity * 0.4})` : `rgba(244, 67, 54, ${intensity * 0.4})`;
+          return (
+            <Box sx={{ bgcolor: bg, borderRadius: 0.5, px: 1, py: 0.25 }}>
+              {val > 0 ? '+' : ''}{val.toFixed(1)}
+            </Box>
+          );
+        },
+      })),
+      {
+        id: 'total',
+        label: 'Total',
+        numeric: true,
+        tooltip: 'The sum across positions; the default order.',
+        sortValue: m => positions.reduce((acc, p) => acc + valueOf(m, p), 0),
+        render: m => {
+          const total = positions.reduce((acc, p) => acc + valueOf(m, p), 0);
+          return `${total > 0 ? '+' : ''}${total.toFixed(1)}`;
+        },
+      },
+    ];
+  }, [positions, metric]);
+
   if (!league) return <LinearProgress />;
 
   return (
@@ -370,51 +418,15 @@ export default function LeaguePositionalPage() {
                 {metric === 'efficiency' ? ' (Points per player start)' : ' (Total weekly output)'}
               </Typography>
               
-              <TableContainer sx={{ maxHeight: 600 }}>
-                <Table stickyHeader size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ bgcolor: 'background.paper', zIndex: 3 }}>Manager</TableCell>
-                      {VALID_POSITIONS.map(p => (
-                        <TableCell key={p} align="center" sx={{ bgcolor: 'background.paper', fontWeight: 'bold' }}>{p}</TableCell>
-                      ))}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {heatmapData.map(m => (
-                      <TableRow key={m.userId} hover>
-                        <TableCell>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Avatar src={`https://sleepercdn.com/avatars/${m.avatar}`} sx={{ width: 24, height: 24 }} />
-                            <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>{m.displayName}</Typography>
-                          </Box>
-                        </TableCell>
-                        {VALID_POSITIONS.map(p => {
-                          const val = metric === 'total' ? m.stats[p].diffTotal : m.stats[p].diffEff;
-                          
-                          const range = metric === 'total' ? 10 : 3;
-                          let bg = 'transparent';
-                          const color = 'inherit';
-                          
-                          if (val > 0) {
-                             const intensity = Math.min(val / range, 1);
-                             bg = `rgba(76, 175, 80, ${intensity * 0.4})`;
-                          } else {
-                             const intensity = Math.min(Math.abs(val) / range, 1);
-                             bg = `rgba(244, 67, 54, ${intensity * 0.4})`;
-                          }
-
-                          return (
-                            <TableCell key={p} align="center" sx={{ bgcolor: bg, color }}>
-                              {val > 0 ? '+' : ''}{val.toFixed(1)}
-                            </TableCell>
-                          );
-                        })}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <DataTable
+                data={heatmapData}
+                columns={heatmapColumns}
+                keyField="userId"
+                defaultSortBy="total"
+                defaultSortOrder="desc"
+                defaultRowsPerPage={ALL_ROWS}
+                minWidth={positions.length > 6 ? 900 : 600}
+              />
             </Paper>
           </Grid>
 

@@ -1,6 +1,7 @@
 import { SleeperService, SleeperLeague, SleeperMatchup } from '@/services/sleeper/sleeperService';
 import { CacheService } from '@/services/common/cacheService';
 import { completedWeekCount, getNflStateOrFallback } from '@/services/common/seasonService';
+import { eligiblePositions, fantasyPosition } from '@/services/stats/lineupSlots';
 import playerData from '../../../data/sleeper_players.json';
 
 // Types
@@ -34,16 +35,52 @@ export type LeagueBenchmarkResult = {
   // New Fields for League Heatmap
   allRosterStats: Record<string, Record<string, PositionStats>>; // userId -> Position -> Stats
   rosterMeta: Record<string, { userId: string, displayName: string, avatar: string, teamName?: string }>;
+  /**
+   * The positions this league starts, in display order: the offence always, plus DL / LB / DB when
+   * the league has IDP slots. Absent on a result built before IDP was counted.
+   */
+  positions?: string[];
 };
 
-const VALID_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
+export const OFFENCE_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'];
+const IDP_POSITIONS = ['DL', 'LB', 'DB'];
+const IDP_SLOTS = new Set(['DL', 'LB', 'DB', 'IDP_FLEX']);
+
+/**
+ * The positions a league's benchmarks cover.
+ *
+ * IDP groups only when the league has a slot for them, so an ordinary league does not grow three
+ * columns of zeroes.
+ */
+export function benchmarkPositions(rosterPositions: string[] | null | undefined): string[] {
+  return (rosterPositions ?? []).some(s => IDP_SLOTS.has(s))
+    ? [...OFFENCE_POSITIONS, ...IDP_POSITIONS]
+    : OFFENCE_POSITIONS;
+}
+
+/**
+ * The position a starter counts under.
+ *
+ * Sleeper's `position` is the football position, so a defender reads CB or DE rather than the DB
+ * or DL his slot is called; those are grouped under the fantasy position. A player whose football
+ * position is neither (a long snapper eligible at LB) counts under the IDP group he is eligible for.
+ */
+export function benchmarkPosition(
+  record: { position?: string | null; fantasy_positions?: string[] | null } | null | undefined,
+): string | null {
+  if (!record) return null;
+  const own = fantasyPosition(record.position);
+  if (own && (OFFENCE_POSITIONS.includes(own) || IDP_POSITIONS.includes(own))) return own;
+  return eligiblePositions(record).find(p => IDP_POSITIONS.includes(p)) ?? null;
+}
 
 export async function analyzePositionalBenchmarks(
   league: SleeperLeague,
   userId: string,
   includePlayoffs: boolean = true
 ): Promise<LeagueBenchmarkResult | null> {
-  const cacheKey = `analysis_positional_${league.league_id}_${userId}_${includePlayoffs}`;
+  // v2: results now carry `positions` and count IDP starters.
+  const cacheKey = `analysis_positional_v2_${league.league_id}_${userId}_${includePlayoffs}`;
   const cached = CacheService.get<LeagueBenchmarkResult>(cacheKey, 'local');
   if (cached) return cached;
 
@@ -108,6 +145,7 @@ export async function analyzePositionalBenchmarks(
 
   const numTeams = rostersData.length;
   const players = (playerData as any).players;
+  const positions = benchmarkPositions(league.roster_positions);
 
   // 3. Phase 1: Calculate League Weekly Averages (Same as before)
   const leagueWeeklyAvgs = new Map<number, Map<string, number>>();
@@ -126,10 +164,9 @@ export async function analyzePositionalBenchmarks(
       if (!pointsArray) return;
 
       matchup.starters.forEach((playerId, index) => {
-        let position = 'FLEX';
         const pData = players[playerId];
-        if (pData) position = pData.position;
-        if (!VALID_POSITIONS.includes(position)) return;
+        const position = benchmarkPosition(pData);
+        if (!position || !positions.includes(position)) return;
 
         const points = pointsArray[index] || 0;
         weekPosTotals.set(position, (weekPosTotals.get(position) || 0) + points);
@@ -137,7 +174,7 @@ export async function analyzePositionalBenchmarks(
     });
 
     const weekAvgs = new Map<string, number>();
-    VALID_POSITIONS.forEach(pos => {
+    positions.forEach(pos => {
       const total = weekPosTotals.get(pos) || 0;
       weekAvgs.set(pos, total / (activeRostersThisWeek || 1));
     });
@@ -150,7 +187,7 @@ export async function analyzePositionalBenchmarks(
   // Initialize
   userMeta.forEach((_, uid) => {
     const m = new Map<string, { points: number, count: number }>();
-    VALID_POSITIONS.forEach(p => m.set(p, { points: 0, count: 0 }));
+    positions.forEach(p => m.set(p, { points: 0, count: 0 }));
     allUserStatsMap.set(uid, m);
   });
 
@@ -183,10 +220,9 @@ export async function analyzePositionalBenchmarks(
       if (!pointsArray) return;
 
       matchup.starters.forEach((playerId, index) => {
-        let position = 'FLEX';
         const pData = players[playerId];
-        if (pData) position = pData.position;
-        if (!VALID_POSITIONS.includes(position)) return;
+        const position = benchmarkPosition(pData);
+        if (!position || !positions.includes(position)) return;
 
         const points = pointsArray[index] || 0;
         const curr = weekPosTotals.get(position) || { points: 0, count: 0 };
@@ -218,10 +254,9 @@ export async function analyzePositionalBenchmarks(
         if (!uStats) return;
 
         matchup.starters.forEach((playerId, index) => {
-            let position = 'FLEX';
             const pData = players[playerId];
-            if (pData) position = pData.position;
-            if (!VALID_POSITIONS.includes(position)) return;
+            const position = benchmarkPosition(pData);
+            if (!position || !positions.includes(position)) return;
 
             const points = pointsArray[index] || 0;
             
@@ -273,10 +308,9 @@ export async function analyzePositionalBenchmarks(
           if (!pointsArray) return;
 
           matchup.starters.forEach((playerId, index) => {
-              let position = 'FLEX';
               const pData = players[playerId];
-              if (pData) position = pData.position;
-              if (!VALID_POSITIONS.includes(position)) return;
+              const position = benchmarkPosition(pData);
+              if (!position || !positions.includes(position)) return;
               
               const points = pointsArray[index] || 0;
               const curr = leagueAgg.get(position) || { points: 0, count: 0 };
@@ -295,7 +329,7 @@ export async function analyzePositionalBenchmarks(
       const stats: Record<string, PositionStats> = {};
       const weeksPlayed = userWeeksPlayed.get(uid) || 0;
       
-      VALID_POSITIONS.forEach(pos => {
+      positions.forEach(pos => {
           const myS = uStatsMap.get(pos)!;
           stats[pos] = {
               position: pos,
@@ -313,7 +347,7 @@ export async function analyzePositionalBenchmarks(
   // For the requested user, we normalize league stats to their games played
   const myWeeks = userWeeksPlayed.get(userId) || 0;
 
-  VALID_POSITIONS.forEach(pos => {
+  positions.forEach(pos => {
     const lAgg = leagueAgg.get(pos) || { points: 0, count: 0 };
     const avgTotalPointsPerTeamWeek = lAgg.points / (totalLeagueActiveWeeks || 1); 
     
@@ -350,7 +384,8 @@ export async function analyzePositionalBenchmarks(
     leagueAverageStats,
     playerImpacts,
     allRosterStats,
-    rosterMeta: Object.fromEntries(userMeta)
+    rosterMeta: Object.fromEntries(userMeta),
+    positions,
   };
 
   // Cache results

@@ -34,24 +34,13 @@ import { SleeperService, SleeperLeague } from '@/services/sleeper/sleeperService
 import playerData from '../../../data/sleeper_players.json';
 import PageHeader from '@/components/common/PageHeader';
 import UserSearchInput from '@/components/common/UserSearchInput';
-import { starterSlotLabel } from '@/services/stats/lineupSlots';
+import { checkLeague, type MedicIssue, type MedicRoster } from '@/services/medic/rosterChecks';
+import { leagueTeamUrl } from '@/services/common/leagueLinks';
 import { espnTeamCode, type NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import useSeason from '@/hooks/useSeason';
 import { safeLocalSet } from '@/services/common/cacheService';
 
 // --- Types ---
-type IssueType = 'critical' | 'warning' | 'info';
-
-type MedicIssue = {
-  id: string;
-  leagueId: string;
-  leagueName: string;
-  leagueAvatar: string;
-  type: IssueType;
-  message: string;
-  player?: any;
-};
-
 type LeagueHealth = {
   league: SleeperLeague;
   issues: MedicIssue[];
@@ -169,126 +158,13 @@ export default function RosterMedicPage() {
         if (!roster) return;
         if (SleeperService.isZeroPointRoster(roster)) return;
 
-        const issues: MedicIssue[] = [];
-        let locked = 0;
-        
-        // A. Empty Spots
-        const maxRoster = league.settings.max_roster_size || 0;
-        const totalPlayers = roster.players?.length || 0;
-        const taxiCount = roster.taxi?.length || 0;
-        const reserveCount = roster.reserve?.length || 0; 
-        const activeCount = totalPlayers - taxiCount - reserveCount;
-        
-        if (maxRoster > 0 && activeCount < maxRoster) {
-          const open = maxRoster - activeCount;
-          issues.push({
-            id: `open-${league.league_id}`,
-            leagueId: league.league_id,
-            leagueName: league.name,
-            leagueAvatar: league.avatar || '',
-            type: 'info',
-            message: `You have ${open} open roster spot${open > 1 ? 's' : ''}.`
-          });
-        }
-
-        // B. IR Optimization
-        const maxIr = league.settings.reserve_slots || 0;
-        if (maxIr > 0 && reserveCount < maxIr) {
-          const eligibleStatus = ['IR', 'PUP'];
-          if (league.settings.reserve_allow_out === 1) eligibleStatus.push('Out');
-          if (league.settings.reserve_allow_doubtful === 1) eligibleStatus.push('Doubtful');
-          if (league.settings.reserve_allow_sus === 1) eligibleStatus.push('Sus');
-          
-          const activePlayerIds = (roster.players || []).filter(pid => 
-            (!roster.reserve || !roster.reserve.includes(pid)) && 
-            (!roster.taxi || !roster.taxi.includes(pid))
-          );
-
-          activePlayerIds.forEach(pid => {
-            const pInfo = allPlayers[pid];
-            if (pInfo && pInfo.injury_status && eligibleStatus.includes(pInfo.injury_status)) {
-               issues.push({
-                 id: `ir-${league.league_id}-${pid}`,
-                 leagueId: league.league_id,
-                 leagueName: league.name,
-                 leagueAvatar: league.avatar || '',
-                 type: 'warning',
-                 message: `Move ${pInfo.first_name} ${pInfo.last_name} (${pInfo.injury_status}) to IR.`,
-                 player: pInfo
-               });
-            }
-          });
-        }
-
-        // C. Starters
-        if (roster.starters) {
-          const emptyCount = roster.starters.filter(pid => pid === '0').length;
-          /*
-           * A lineup nobody has touched collapses to ONE issue instead of ten identical ones.
-           *
-           * Ten criticals from one league would bury the single genuinely actionable empty slot in
-           * another. Pre-draft rosters never reach here — isZeroPointRoster already skips a roster
-           * with no players and no points — so this is the case of a drafted team whose owner has
-           * not set a lineup at all.
-           */
-          const wholeLineupUnset = emptyCount > 1 && emptyCount === roster.starters.length;
-          if (!anyGameLeft) {
-            // Every game is final, so no empty slot can be filled any more.
-            locked += wholeLineupUnset ? 1 : emptyCount;
-          } else if (wholeLineupUnset) {
-            issues.push({
-              id: `start-unset-${league.league_id}`,
-              leagueId: league.league_id,
-              leagueName: league.name,
-              leagueAvatar: league.avatar || '',
-              type: 'critical',
-              message: `Lineup not set — none of the ${emptyCount} starting slots are filled.`
-            });
-          }
-
-          roster.starters.forEach((pid, index) => {
-            if (pid === '0') {
-               if (!anyGameLeft) return;      // nobody left to add — counted as locked above
-               if (wholeLineupUnset) return;  // already reported once, above
-               // Name the slot. "Empty starter slot detected!" told you a lineup was broken but
-               // not where, so fixing it meant opening the league and comparing by eye.
-               const slot = starterSlotLabel(league.roster_positions, index);
-               issues.push({
-                 id: `start-empty-${league.league_id}-${index}`,
-                 leagueId: league.league_id,
-                 leagueName: league.name,
-                 leagueAvatar: league.avatar || '',
-                 type: 'critical',
-                 message: slot
-                   ? `Empty ${slot} slot — nothing is set to start there.`
-                   : 'Empty starter slot — the league does not report which one.'
-               });
-            } else {
-               const pInfo = allPlayers[pid];
-               if (pInfo) {
-                 if (['Out', 'IR', 'PUP', 'Doubtful'].includes(pInfo.injury_status)) {
-                    // Only while the player could still be benched. Once his game is under way or
-                    // over, an inactive starter is a result rather than something to fix, and
-                    // listing it buries the leagues where a swap is still possible.
-                    const state = stateOf(pid);
-                    if (state === 'in' || state === 'post') {
-                      locked++;
-                    } else {
-                      issues.push({
-                        id: `start-inj-${league.league_id}-${pid}`,
-                        leagueId: league.league_id,
-                        leagueName: league.name,
-                        leagueAvatar: league.avatar || '',
-                        type: 'critical',
-                        message: `Starting ${pInfo.first_name} ${pInfo.last_name} is ${pInfo.injury_status || 'Inactive'}.`,
-                        player: pInfo
-                      });
-                    }
-                 }
-               }
-            }
-          });
-        }
+        const { issues, locked } = checkLeague({
+          league,
+          roster: roster as MedicRoster,
+          players: allPlayers,
+          stateOf,
+          anyGameLeft,
+        });
 
         // A league with nothing left to fix gets no card — its locked count rolls into the one
         // line at the bottom, so a scan does not open a section you cannot act on.
@@ -404,7 +280,7 @@ export default function RosterMedicPage() {
                         />
                         <Button 
                           component={MuiLink}
-                          href={`https://sleeper.com/leagues/${issue.leagueId}`}
+                          href={leagueTeamUrl(issue.leagueId)}
                           target="_blank"
                           size="small"
                           endIcon={<ArrowForwardIcon />}
