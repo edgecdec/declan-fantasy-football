@@ -1,11 +1,5 @@
 import { createTheme } from '@mui/material/styles';
-import { Roboto } from 'next/font/google';
-
-const roboto = Roboto({
-  weight: ['300', '400', '500', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
+import { ROBOTO_FONT_FAMILY } from './fonts';
 
 const theme = createTheme({
   palette: {
@@ -22,7 +16,7 @@ const theme = createTheme({
     },
   },
   typography: {
-    fontFamily: roboto.style.fontFamily,
+    fontFamily: ROBOTO_FONT_FAMILY,
   },
   components: {
     MuiAlert: {
