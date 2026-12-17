@@ -87,8 +87,11 @@ export type CareerSeasonLine = {
 };
 
 export type CareerExit = {
-  /** traded = moved on in a later trade (see transactionId); dropped = left the roster any other way. */
-  kind: 'traded' | 'dropped';
+  /**
+   * traded = moved on in a later trade (see transactionId); left = the manager left the league
+   * and someone else took over the roster; dropped = left the roster any other way.
+   */
+  kind: 'traded' | 'left' | 'dropped';
   season: string;
   /** First week he was no longer on the roster; absent when it happened after the last scored week. */
   week?: number;

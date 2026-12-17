@@ -149,6 +149,21 @@ test('a dropped player stops counting for the manager who dropped him, even if s
   assert.deepEqual(x.exit, { kind: 'dropped', season: '2024', week: 2 });
 });
 
+test('a manager who leaves the league stops counting there, and the exit says they left rather than dropped him', () => {
+  // Alice leaves after 2024; erin takes over roster 1 with X still on it.
+  const onRoster1 = [{ r: 1, start: ['X'] }, { r: 2 }];
+  const seasons = [
+    season('2024', [onRoster1, onRoster1], OWNERS),
+    season('2025', [onRoster1, onRoster1], { ...OWNERS, 1: 'erin' }),
+  ];
+  const [t] = run(seasons, [trade('T1', '2024', 1, 1000, [side(1, 'alice', { players: ['X'] }), side(2, 'bob', {})])], { erin: ['X'] });
+  const x = t.sides[0].assets[0];
+  assert.deepEqual(x.bySeason.map((l) => l.value), [20, 0]);
+  assert.deepEqual(x.bySeason.map((l) => l.production), [20, 20]);
+  assert.equal(x.stillHeld, false);
+  assert.deepEqual(x.exit, { kind: 'left', season: '2025', week: 1 });
+});
+
 test('the trade week counts only when the receiver had him; a week he was still the sender\'s is not the receiver\'s', () => {
   // Traded on the Monday night: bob still started X in week 1.
   const bobWeek = [{ r: 2, start: ['X'] }, { r: 1 }];

@@ -105,6 +105,13 @@ function AssetStatus({ asset, onJump }: { asset: CareerAsset; onJump: (txId: str
       </Tooltip>
     );
   }
+  if (exit.kind === 'left') {
+    return (
+      <Tooltip title="This manager left the league and someone else took over the roster, so their value stops here. Production keeps counting." arrow>
+        <Chip label={`manager left · ${at}`} size="small" variant="outlined" sx={chipSx} />
+      </Tooltip>
+    );
+  }
   return <Chip label={`dropped · ${at}`} size="small" variant="outlined" sx={chipSx} />;
 }
 

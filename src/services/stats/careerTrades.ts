@@ -234,13 +234,24 @@ export function evaluateCareerTrades(input: CareerInput): CareerTrade[] {
       && t.sides.some((s) => s.ownerId !== owner && s.draftPicks.some((d) => pickKey(d.season, d.round, d.rosterId) === key)));
   }
 
-  /** The follow-on trade when there was one, else a drop at the first week he was gone. */
-  function exitFrom(slotIdx: number | null, trade: CareerTradeInput | undefined, fallbackSeason: string): CareerExit {
+  /** Whether `owner` (an owner_id, or `roster:<id>` for an orphan) has a roster in that season. */
+  function inLeague(season: CareerSeasonInput, owner: string): boolean {
+    return Object.values(season.rosterToOwner).includes(owner);
+  }
+
+  /**
+   * The follow-on trade when there was one. Otherwise he left the roster at the first week he
+   * was gone: because the manager left the league (someone else took the roster over, player
+   * and all) when they hold no roster that season, else a drop.
+   */
+  function exitFrom(slotIdx: number | null, trade: CareerTradeInput | undefined, fallbackSeason: string, owner?: string): CareerExit {
     if (trade) {
       return { kind: 'traded', season: trade.season, week: trade.week, transactionId: trade.transactionId };
     }
     const at = slotIdx !== null ? slots[slotIdx] : null;
-    return at ? { kind: 'dropped', season: at.season, week: at.week } : { kind: 'dropped', season: fallbackSeason };
+    const season = at ? seasons[at.seasonIdx] : seasonByName.get(fallbackSeason);
+    const kind = owner && season && !inLeague(season, owner) ? 'left' : 'dropped';
+    return at ? { kind, season: at.season, week: at.week } : { kind, season: fallbackSeason };
   }
 
   /**
@@ -309,10 +320,10 @@ export function evaluateCareerTrades(input: CareerInput): CareerTrade[] {
         const stillHeld = f.exitIdx === null && held.has(playerId);
         let exit: CareerExit | undefined;
         if (f.exitIdx !== null) {
-          exit = exitFrom(f.exitIdx, followOnPlayerTrade(playerId, owner, trade.timestamp, f.exitIdx), newestSeason);
+          exit = exitFrom(f.exitIdx, followOnPlayerTrade(playerId, owner, trade.timestamp, f.exitIdx), newestSeason, owner);
         } else if (!stillHeld) {
           // Gone since the last scored week (an offseason trade or cut).
-          exit = exitFrom(null, followOnPlayerTrade(playerId, owner, trade.timestamp, null), newestSeason);
+          exit = exitFrom(null, followOnPlayerTrade(playerId, owner, trade.timestamp, null), newestSeason, owner);
         }
         assets.push({
           kind: 'player', key: `p:${playerId}`, playerId, name: nameOf(playerId), position,
@@ -370,9 +381,9 @@ export function evaluateCareerTrades(input: CareerInput): CareerTrade[] {
         if (!usedByReceiver) {
           if (flip) exit = exitFrom(null, flip, newestSeason);
         } else if (f.exitIdx !== null) {
-          exit = exitFrom(f.exitIdx, followOnPlayerTrade(drafted, owner, trade.timestamp, f.exitIdx), newestSeason);
+          exit = exitFrom(f.exitIdx, followOnPlayerTrade(drafted, owner, trade.timestamp, f.exitIdx), newestSeason, owner);
         } else if (!stillHeld) {
-          exit = exitFrom(null, followOnPlayerTrade(drafted, owner, trade.timestamp, null), newestSeason);
+          exit = exitFrom(null, followOnPlayerTrade(drafted, owner, trade.timestamp, null), newestSeason, owner);
         }
         const name = match.metadata?.first_name
           ? `${match.metadata.first_name} ${match.metadata.last_name}`.trim()
