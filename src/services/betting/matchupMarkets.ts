@@ -230,6 +230,8 @@ function buildStarters(
   promoted: LineupCandidate[];
   streamed: StreamedSlot[];
   unfilledSlots: string[];
+  /** Best ball: the player in each starting slot of the optimal lineup. */
+  seatIds?: (string | null)[];
 } {
   const starterIds = matchup.starters ?? [];
   const starterPoints = matchup.starters_points ?? [];
@@ -270,6 +272,7 @@ function buildStarters(
     promoted: best.promoted,
     streamed: best.streamed,
     unfilledSlots: best.unfilledSlots,
+    ...(best.seats ? { seatIds: best.seats.map(c => c?.playerId ?? null) } : {}),
   };
 }
 
@@ -548,8 +551,21 @@ export async function buildMatchupMarkets(
     promoted: LineupCandidate[],
     streamed: StreamedSlot[],
     unfilledSlots: string[],
+    seatIds?: (string | null)[],
   ): MarketSide => {
     const ownerId = ownerByRoster.get(m.roster_id) ?? null;
+    /*
+     * Best ball shows the optimal lineup it priced, slot by slot. Sleeper fills its own lineup only
+     * as games finish, so before kickoff the lineup as set is mostly empty and a slot comparison of
+     * it contradicts the projection above it. There is no bench either: nobody chooses who starts.
+     */
+    const shown: SleeperMatchup = seatIds
+      ? {
+          ...m,
+          starters: seatIds.map(id => id ?? '0'),
+          starters_points: seatIds.map(id => (id ? m.players_points?.[id] ?? 0 : 0)),
+        }
+      : m;
     const user = ownerId ? userById.get(ownerId) : undefined;
     return {
       rosterId: m.roster_id,
@@ -559,8 +575,10 @@ export async function buildMatchupMarkets(
       avatar: user?.avatar ?? undefined,
       distribution: sideDistribution(starters),
       starters,
-      lineup: buildLineup(m, rosterPositions, projections, scoringSettings, gamesRes, defenceModel),
-      bench: buildBench(m, reserveByRoster.get(m.roster_id) ?? new Set(), projections, scoringSettings, gamesRes, defenceModel),
+      lineup: buildLineup(shown, rosterPositions, projections, scoringSettings, gamesRes, defenceModel),
+      ...(seatIds
+        ? {}
+        : { bench: buildBench(m, reserveByRoster.get(m.roster_id) ?? new Set(), projections, scoringSettings, gamesRes, defenceModel) }),
       playersRemaining: starters.filter(s => s.gameState === 'pre' || s.gameState === 'in').length,
       assumedPromotions: promoted.map(c => ({
         playerId: c.playerId,
@@ -593,8 +611,8 @@ export async function buildMatchupMarkets(
     const startersA = lineupA.starters;
     const startersB = lineupB.starters;
 
-    const a = buildSide(sides[0], startersA, lineupA.promoted, lineupA.streamed, lineupA.unfilledSlots);
-    const b = buildSide(sides[1], startersB, lineupB.promoted, lineupB.streamed, lineupB.unfilledSlots);
+    const a = buildSide(sides[0], startersA, lineupA.promoted, lineupA.streamed, lineupA.unfilledSlots, lineupA.seatIds);
+    const b = buildSide(sides[1], startersB, lineupB.promoted, lineupB.streamed, lineupB.unfilledSlots, lineupB.seatIds);
 
     const probA = winProbability(a.distribution, b.distribution);
     const remaining = matchupRemainingMinutes(

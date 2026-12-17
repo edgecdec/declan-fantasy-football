@@ -8,7 +8,7 @@ import { renderSurvival, type SurvivalMatchup } from '../bot/src/matchupView';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import type { StarterInput } from '@/services/betting/liveOdds';
 import { buildWeeklyOutlook } from '@/services/week/weeklyOutlook';
-import { bestLineupsByRoster } from '@/services/betting/matchupMarkets';
+import { bestLineupsByRoster, buildMatchupMarkets } from '@/services/betting/matchupMarkets';
 
 /**
  * The guillotine half of the roster-cap fixture: a league with no head-to-head opponent.
@@ -260,6 +260,30 @@ test('This Week, best ball: an eliminated roster is still reported as eliminated
     assert.equal(risk.eliminated, true);
     assert.equal(risk.probability, 0);
     assert.equal(outlook.lineupOnly.find(l => l.leagueId === LEAGUE), undefined, 'no lineup to list');
+  } finally {
+    restore();
+  }
+});
+
+test('head-to-head best ball: the slot comparison is the lineup being priced, with no bench advice', async () => {
+  const fx = structuredClone(rosterCapFixture());
+  // The same league played head to head: rosters 1 and 2 paired.
+  for (const rows of Object.values(fx.matchups)) for (const m of rows) m.matchup_id = Math.ceil(m.roster_id / 2);
+  const restore = serveFixture(fx);
+  try {
+    const games = allPreGames(fx);
+    const result = await buildMatchupMarkets(LEAGUE, 15, games);
+    const market = result?.markets.find(mk => mk.a.rosterId === 1 || mk.b.rosterId === 1);
+    assert.ok(market, 'rosters 1 and 2 are priced as a matchup');
+    for (const side of [market.a, market.b]) {
+      const seated = side.lineup.filter(l => l.playerId);
+      assert.equal(seated.length, side.starters.length, 'every priced starter is shown in a slot');
+      assert.deepEqual(new Set(seated.map(l => l.playerId)), new Set(side.starters.map(s => s.playerId)));
+      assert.equal(side.lineup.length, fx.league.roster_positions.filter(p => p !== 'BN' && p !== 'IR' && p !== 'TAXI').length);
+      assert.equal(side.bench, undefined, 'nobody chooses who starts, so there is no bench to suggest from');
+      assert.deepEqual(side.assumedPromotions, []);
+      assert.deepEqual(side.assumedStreams, []);
+    }
   } finally {
     restore();
   }

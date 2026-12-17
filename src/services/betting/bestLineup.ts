@@ -136,6 +136,11 @@ export type BestLineupResult = {
   demoted: LineupCandidate[];
   /** Slots nobody at all could fill — these genuinely score nothing. */
   unfilledSlots: string[];
+  /**
+   * Best ball only: who sits in each starting slot, aligned to the league's non-bench slots. The
+   * lineup to show, since Sleeper's own lineup is only filled in as games finish.
+   */
+  seats?: (LineupCandidate | null)[];
 };
 
 function eligible(slot: string, candidate: LineupCandidate): boolean {
@@ -179,6 +184,7 @@ export function bestBallLineup(
     streamed: [],
     demoted: [],
     unfilledSlots: slots.filter((_, i) => seated[i] === null),
+    seats: seated,
   };
 }
 
