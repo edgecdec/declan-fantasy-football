@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Paper, Typography, Avatar, Box } from '@mui/material';
 import DataTable, { type Column } from '@/components/common/DataTable';
+import { ALL_ROWS } from '@/components/common/tableSort';
 import { LeagueBenchmarkResult, OFFENCE_POSITIONS } from '@/services/stats/positionalBenchmarks';
 
 const RAINBOW_BG = 'linear-gradient(90deg, red, orange, yellow, green, dodgerblue, blueviolet, red)';
@@ -96,6 +97,8 @@ export default function LeagueEfficiencyTable({
         keyField="userId"
         defaultSortBy="totalDiff"
         defaultSortOrder="desc"
+        // One row per manager: a league fits on one page, and paging it would hide the bottom of the table.
+        defaultRowsPerPage={ALL_ROWS}
         minWidth={positions.length > 6 ? 900 : 600}
         rowSx={row => row.userId === currentUserId ? {
           backgroundImage: RAINBOW_BG,

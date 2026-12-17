@@ -46,7 +46,7 @@ function solveLineup(pool: PlayerCandidate[], rosterPositions: string[]): Lineup
     slots,
     pool,
     p => p.projectedPoints,
-    p => eligiblePositions(players[p.playerId]).concat(p.position),
+    p => eligiblePositions(players[p.playerId]),
   );
   const lineup: LineupSlot[] = [];
   seated.forEach((best, i) => {

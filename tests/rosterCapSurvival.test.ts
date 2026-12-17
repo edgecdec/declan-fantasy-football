@@ -437,4 +437,18 @@ test('the /matchup survival embed: margin, risk, the whole field, and Discord li
   const out = renderSurvival({ ...m, survival: { ...m.survival, me: null, eliminatedWeek: 9, safeMargin: null, bankedMargin: null } });
   assert.match(out.description ?? '', /was chopped in week 9/);
   assert.doesNotMatch(out.description ?? '', /Safe by|Below the cut/);
+  assert.match(text, /\/chop/, 'points at the full chop picture');
+
+  // Final: decided on banked points, and a dead heat reads as neither a win nor a loss.
+  const final = (bankedMargin: number) => renderSurvival({
+    ...m,
+    survival: { ...m.survival, final: true, bankedMargin },
+  }).description ?? '';
+  assert.match(final(12.5), /Survived — \*\*\+12\.5\*\*/);
+  assert.match(final(-3), /Chopped — \*\*3\.0\*\* short/);
+  for (const level of [0, 0.004, -0.004]) {
+    const t = final(level);
+    assert.match(t, /Level with .* tiebreak decides/, `margin ${level}`);
+    assert.doesNotMatch(t, /Survived|Chopped —/);
+  }
 });

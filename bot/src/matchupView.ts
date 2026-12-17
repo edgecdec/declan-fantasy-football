@@ -219,6 +219,9 @@ function risk(p: number): string {
  * live roster is listed, not a top few: the roster most likely to go is the one the reader is
  * watching, and a Sleeper league tops out at 32 rows, which fits an embed with room to spare.
  */
+/** Within half a hundredth: shown as the same score, so it must not read as a win or a loss. */
+const tied = (margin: number) => Math.abs(margin) < 0.005;
+
 export function renderSurvival(m: SurvivalMatchup): APIEmbed {
   const s = m.survival;
   const me = s.me;
@@ -238,9 +241,12 @@ export function renderSurvival(m: SurvivalMatchup): APIEmbed {
     if (!s.final) lines.push(`proj **${pts(me.projected)}** · ${me.playersRemaining} left to play`);
     if (cut && s.final && s.bankedMargin != null) {
       lines.push(
-        s.bankedMargin > 0
-          ? `Survived — **${signed(s.bankedMargin)}** clear of ${cut.name} (${pts(cut.banked)})`
-          : `Chopped — **${pts(-s.bankedMargin)}** short of ${cut.name} (${pts(cut.banked)})`,
+        tied(s.bankedMargin)
+          // Level to the hundredth: who goes is Sleeper's tiebreak, not anything on this page.
+          ? `Level with ${cut.name} on ${pts(cut.banked)} — the league's tiebreak decides`
+          : s.bankedMargin > 0
+            ? `Survived — **${signed(s.bankedMargin)}** clear of ${cut.name} (${pts(cut.banked)})`
+            : `Chopped — **${pts(-s.bankedMargin)}** short of ${cut.name} (${pts(cut.banked)})`,
       );
     } else if (cut && s.safeMargin != null) {
       lines.push(
@@ -259,11 +265,12 @@ export function renderSurvival(m: SurvivalMatchup): APIEmbed {
       + `${padLeft(pts(r.projected), 8)}${padLeft(risk(r.outProbability), 6)}`,
   );
   lines.push('```', header, ...rows, '```');
+  lines.push('-# The whole chop, week by week to the title: /chop');
 
   const colour = !me
     ? COLOUR.losing
     : s.final
-      ? (s.bankedMargin ?? 0) > 0 ? COLOUR.winning : COLOUR.losing
+      ? tied(s.bankedMargin ?? 0) ? COLOUR.even : (s.bankedMargin ?? 0) > 0 ? COLOUR.winning : COLOUR.losing
       : me.outProbability >= 0.5 ? COLOUR.losing : me.outProbability <= 1 / Math.max(2, s.alive) / 2 ? COLOUR.winning : COLOUR.even;
 
   return {
