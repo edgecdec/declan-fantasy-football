@@ -14,7 +14,10 @@ import { readSeason, writeSeason } from '@/lib/history/historyStore';
 import { games3 } from '@/lib/history/historyViews';
 import { CARD_W } from '@/lib/betting/imageKit';
 import type { BracketMatch } from '@/lib/betting/playoffBracket';
-import { crossFooterText, historySummary, historyTitle, opponentChoices, renderHistoryText } from '../bot/src/historyView';
+import {
+  BOTH_SCOPES_NOTE, NO_CHANNEL_LEAGUE_NOTE, VIEW_IGNORED_NOTE, crossFooterText, historySummary, historyTitle, opponentChoices,
+  planHistory, renderHistoryText,
+} from '../bot/src/historyView';
 
 /**
  * /history across every league: which leagues two managers shared (including ones nobody renewed),
@@ -250,6 +253,34 @@ test('bot: titles, the line beside the card, and a text version inside one embed
   const choices = opponentChoices(many, '');
   assert.equal(choices.length, 25);
   assert.ok(choices.every(c => c.name.length <= 100));
+});
+
+test('which league /history reads: league:, then all_leagues, then the channel, then every league with a note', () => {
+  const plan = (o: Partial<Parameters<typeof planHistory>[0]>) =>
+    planHistory({ league: false, allLeagues: false, opponent: false, view: null, channelLeague: false, ...o });
+
+  // 1. A typed league wins, over all_leagues too, and the reply says so.
+  assert.deepEqual(plan({ league: true, channelLeague: true }), { scope: 'typed', view: 'matrix', notes: [] });
+  assert.deepEqual(plan({ league: true, opponent: true }), { scope: 'typed', view: 'rivalry', notes: [] });
+  assert.deepEqual(plan({ league: true, view: 'league' }), { scope: 'typed', view: 'league', notes: [] });
+  assert.deepEqual(plan({ league: true, allLeagues: true, opponent: true }), { scope: 'typed', view: 'rivalry', notes: [BOTH_SCOPES_NOTE] });
+
+  // 2. all_leagues: every league, even in a channel that watches one.
+  assert.deepEqual(plan({ allLeagues: true, channelLeague: true }), { scope: 'every', view: 'rivals', notes: [] });
+  assert.deepEqual(plan({ allLeagues: true, opponent: true, channelLeague: true }), { scope: 'every', view: 'xrivalry', notes: [] });
+  assert.deepEqual(plan({ allLeagues: true, view: 'career' }), { scope: 'every', view: 'rivals', notes: [] });
+  assert.deepEqual(plan({ allLeagues: true, view: 'matrix' }), { scope: 'every', view: 'rivals', notes: [VIEW_IGNORED_NOTE] });
+
+  // 3. Otherwise the channel's league, as before: the grid, a rivalry, or the view asked for.
+  assert.deepEqual(plan({ channelLeague: true }), { scope: 'channel', view: 'matrix', notes: [] });
+  assert.deepEqual(plan({ channelLeague: true, opponent: true }), { scope: 'channel', view: 'rivalry', notes: [] });
+  assert.deepEqual(plan({ channelLeague: true, view: 'career' }), { scope: 'channel', view: 'career', notes: [] });
+
+  // 4. No league anywhere (a DM, an unwatched server): every league, saying why.
+  assert.deepEqual(plan({}), { scope: 'every', view: 'rivals', notes: [NO_CHANNEL_LEAGUE_NOTE] });
+  assert.deepEqual(plan({ opponent: true }), { scope: 'every', view: 'xrivalry', notes: [NO_CHANNEL_LEAGUE_NOTE] });
+  assert.deepEqual(plan({ view: 'league' }), { scope: 'every', view: 'rivals', notes: [NO_CHANNEL_LEAGUE_NOTE, VIEW_IGNORED_NOTE] });
+  assert.match(NO_CHANNEL_LEAGUE_NOTE, /`league:` or `all_leagues:true`/);
 });
 
 test('the request: the cross-league views and their autocomplete need no league', () => {

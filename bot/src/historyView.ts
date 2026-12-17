@@ -282,3 +282,31 @@ export function managerChoices(managers: { userId: string; name: string; seasons
     .slice(0, 25)
     .map(m => ({ name: `${m.name} · ${m.seasons} season${m.seasons === 1 ? '' : 's'}`.slice(0, 100), value: m.userId }));
 }
+
+export type HistoryPick = 'matrix' | 'league' | 'career';
+
+/** Which league /history reads, and which view: decided from the options alone, so it can be tested. */
+export type HistoryPlan =
+  | { scope: 'every'; view: 'rivals' | 'xrivalry'; notes: string[] }
+  | { scope: 'typed' | 'channel'; view: 'matrix' | 'rivalry' | 'league' | 'career'; notes: string[] };
+
+export const NO_CHANNEL_LEAGUE_NOTE = 'No league for this channel, showing every league; pass `league:` or `all_leagues:true`.';
+export const BOTH_SCOPES_NOTE = 'You passed both `league:` and `all_leagues:true`; showing that league.';
+export const VIEW_IGNORED_NOTE = '`view:` is for one league, so every league is shown as one card.';
+
+/**
+ * In order: a `league:` always wins; then `all_leagues:true` is every league; then the channel's
+ * league; and only with neither, every league with a note saying why. Every league is the rivals
+ * card, or with an opponent the two of them across every league they shared. A career across every
+ * league is that rivals card, so `view:career` there needs no note.
+ */
+export function planHistory(o: {
+  league: boolean; allLeagues: boolean; opponent: boolean; view: HistoryPick | null; channelLeague: boolean;
+}): HistoryPlan {
+  const one = o.opponent ? 'rivalry' as const : (o.view ?? 'matrix');
+  if (o.league) return { scope: 'typed', view: one, notes: o.allLeagues ? [BOTH_SCOPES_NOTE] : [] };
+  if (!o.allLeagues && o.channelLeague) return { scope: 'channel', view: one, notes: [] };
+  const notes = o.allLeagues ? [] : [NO_CHANNEL_LEAGUE_NOTE];
+  if (o.view && o.view !== 'career') notes.push(VIEW_IGNORED_NOTE);
+  return { scope: 'every', view: o.opponent ? 'xrivalry' : 'rivals', notes };
+}
