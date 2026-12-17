@@ -154,6 +154,7 @@ async function computePlayoffsOverview(who: Who): Promise<OverviewLoad<PlayoffsO
       playoffTeams: Math.round(ladder.reduce((s, r) => s + r.playoffs, 0)),
       phase,
       me: { playoffs: me.playoffs, semis: me.semis, final: me.final, title: me.title },
+      ...(me.sure ? { sure: me.sure } : {}),
       avg: leagueAverage(ladder),
       ...detail,
     };

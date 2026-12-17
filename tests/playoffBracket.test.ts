@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bracketState, decidedResults, roundLengthText, roundName, roundWeeks, simulateBracketLive, winnersPath,
-  type BracketMatch, type BracketSimInput,
+  bracketConsistent, bracketState, decidedResults, finishedLadder, knownRounds, ladderFromReach, roundLengthText, roundName,
+  roundWeeks, simulateBracketLive, winnersPath, type BracketMatch, type BracketSimInput,
 } from '@/lib/betting/playoffBracket';
+import { stageCell, type PlayoffsOverviewLeague } from '@/lib/betting/userOverviewMath';
 import { bracketCells, bracketImageHeight, matchupLine, renderBracketImage } from '@/lib/betting/bracketImage';
 import type { BracketResponse, BracketTeam } from '@/lib/betting/playoffOdds';
 import { renderPlayoffsText } from '../bot/src/playoffsView';
@@ -148,4 +149,97 @@ test('the bracket text fallback: alive teams, later rounds, results, a phone\'s 
   assert.ok(lines.some(l => /^qf\s+cemisme beat Junebugge 287\.4-251\.2$/.test(l)));
   assert.equal(e.title, 'Forever League — playoffs, round 1 of 3');
   assert.match(e.footer!.text, /two-week rounds, re-seeded each round/);
+});
+
+/**
+ * An eight-team bracket as Sleeper sends it: four quarterfinals, two semis, the final — and two
+ * 5th–8th-place games that carry NO `p` and are told apart only by being fed losers. Rosters are
+ * named by seed.
+ */
+const eightTeam = (over: Partial<Record<number, Partial<BracketMatch>>> = {}): BracketMatch[] => [
+  { r: 1, m: 1, t1: 1, t2: 8, w: null, l: null, ...over[1] },
+  { r: 1, m: 2, t1: 4, t2: 5, w: null, l: null, ...over[2] },
+  { r: 1, m: 3, t1: 2, t2: 7, w: null, l: null, ...over[3] },
+  { r: 1, m: 4, t1: 3, t2: 6, w: null, l: null, ...over[4] },
+  { r: 2, m: 5, t1: null, t2: null, w: null, l: null, t1_from: { w: 1 }, t2_from: { w: 2 }, ...over[5] },
+  { r: 2, m: 6, t1: null, t2: null, w: null, l: null, t1_from: { w: 3 }, t2_from: { w: 4 }, ...over[6] },
+  { r: 2, m: 7, t1: null, t2: null, w: null, l: null, t1_from: { l: 1 }, t2_from: { l: 2 } },
+  { r: 2, m: 8, t1: null, t2: null, w: null, l: null, t1_from: { l: 3 }, t2_from: { l: 4 } },
+  { r: 3, m: 9, p: 1, t1: null, t2: null, w: null, l: null, t1_from: { w: 5 }, t2_from: { w: 6 } },
+];
+const eightSeeds = new Map([1, 2, 3, 4, 5, 6, 7, 8].map(s => [s, s]));
+
+test('eight teams: the losers\' placement games are not the title path', () => {
+  assert.deepEqual(winnersPath(eightTeam()).map(m => m.m), [1, 2, 3, 4, 5, 6, 9]);
+  const r = simulateBracketLive(input({
+    bracket: eightTeam(), seeds: eightSeeds, weeks: roundWeeks(15, 0, 3), currentWeek: 15,
+    means: new Map([1, 2, 3, 4, 5, 6, 7, 8].map(s => [s, 120])),
+  }));
+  // Four teams reach the semis, not eight: a quarterfinal loser is out, not "in round two".
+  const semis = r.teams.reduce((a, t) => a + t.reach[1], 0);
+  assert.ok(Math.abs(semis - 4) < 1e-9, `semis sum ${semis}`);
+  for (const t of r.teams) {
+    assert.equal(t.reach[0], 1, 'everyone plays a quarterfinal');
+    assert.ok(Math.abs(t.reach[1] - 0.5) < 0.04, `even teams: about a coin flip to the semis, got ${t.reach[1]}`);
+  }
+  assert.ok(Math.abs(r.teams.reduce((a, t) => a + t.title, 0) - 1) < 1e-9);
+  // The ladder reads the semis off round two, the final off round three.
+  const one = r.teams.find(t => t.rosterId == 6)!;
+  const row = ladderFromReach(6, 1, one.reach, 3, one.title);
+  assert.equal(row.semis, one.reach[1]);
+  assert.equal(row.final, one.reach[2]);
+});
+
+test('what is already certain: byes and decided rounds, never a guess', () => {
+  // Six teams before round one: only the byes are known to be in round two.
+  assert.deepEqual([...knownRounds(sixTeam(), seeds, true).get(2)!].sort(), [1, 2]);
+  // Half of round one decided in a re-seeding bracket: who meets whom is still open, so nothing more.
+  assert.deepEqual([...knownRounds(sixTeam({ 1: { w: 4, l: 5 } }), seeds, true).get(2)!].sort(), [1, 2]);
+  // All of it decided: the survivors are certain too, and the re-seed pairs 1 with the worst of them.
+  const both = sixTeam({ 1: { w: 4, l: 5 }, 2: { w: 6, l: 3 } });
+  assert.deepEqual([...knownRounds(both, seeds, true).get(2)!].sort(), [1, 2, 4, 6]);
+  // A fixed bracket knows a survivor as soon as its own feeder is decided.
+  assert.deepEqual([...knownRounds(eightTeam({ 1: { w: 1, l: 8 } }), eightSeeds, false).get(2)!], [1]);
+  assert.equal(knownRounds(eightTeam(), eightSeeds, false).get(2)!.size, 0, 'no quarterfinal decided: nobody is certain');
+  // Semis decided: the finalists are certain.
+  const semisDone = eightTeam({ 1: { w: 1, l: 8 }, 2: { w: 4, l: 5 }, 3: { w: 2, l: 7 }, 4: { w: 3, l: 6 }, 5: { w: 4, l: 1 }, 6: { w: 2, l: 3 } });
+  assert.deepEqual([...knownRounds(semisDone, eightSeeds, false).get(3)!].sort(), [2, 4]);
+});
+
+test('a certain rung prints 100; a simulated 1.0 still prints >99', () => {
+  const league = (sure?: PlayoffsOverviewLeague['sure']): PlayoffsOverviewLeague => ({
+    leagueId: 'L', name: 'L', rosterId: 1, teamCount: 10, playoffTeams: 6, phase: 'bracket', alive: true,
+    me: { playoffs: 1, semis: 1, final: 0.6, title: 0.3 }, avg: { playoffs: 0.6, semis: 0.4, final: 0.2, title: 0.1 },
+    ...(sure ? { sure } : {}),
+  });
+  assert.equal(stageCell(league({ semis: true }), 'semis'), '100', 'a bye into the semis is a fact');
+  assert.equal(stageCell(league(), 'semis'), '>99', 'without the flag a 1.0 is only a simulation');
+  assert.equal(stageCell(league(), 'playoffs'), '100', 'in a live bracket the playoffs are reached');
+
+  // The live ladder carries the flag for a bye team, and not for a team still to play its way in.
+  const bye = ladderFromReach(1, 1, [1, 1, 0.5], 3, 0.3, { playoffs: true, rounds: knownRounds(sixTeam(), seeds, true).get(2)!.has(1) ? new Set([1, 2]) : new Set([1]) });
+  assert.deepEqual(bye.sure, { playoffs: true, semis: true, final: false, title: false });
+  const playing = ladderFromReach(4, 1, [1, 0.5, 0.2], 3, 0.1, { playoffs: true, rounds: new Set([1]) });
+  assert.equal(playing.sure!.semis, false);
+});
+
+test('a decided bracket is all fact, and its rungs add up', () => {
+  const done = sixTeam({ 1: { w: 4, l: 5 }, 2: { w: 3, l: 6 }, 3: { t2: 4, w: 1, l: 4 }, 4: { t2: 3, w: 2, l: 3 }, 6: { t1: 1, t2: 2, w: 2, l: 1 } });
+  const lad = finishedLadder(done, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const sum = (k: 'playoffs' | 'semis' | 'final' | 'title') => lad.reduce((a, r) => a + r[k], 0);
+  assert.deepEqual([sum('playoffs'), sum('semis'), sum('final'), sum('title')], [6, 4, 2, 1]);
+  for (const r of lad.filter(x => x.playoffs)) assert.ok(r.sure?.playoffs);
+  assert.deepEqual(lad.find(r => r.rosterId === 2)!.sure, { playoffs: true, semis: true, final: true, title: true });
+});
+
+test('a guillotine pseudo-bracket that contradicts its own links is refused, a real one is not', () => {
+  // Shape of a real 2025 guillotine league: the "final" names teams that did not win its feeders.
+  const guillotine: BracketMatch[] = [
+    { r: 1, m: 1, t1: 8, t2: 6, w: 6, l: 8 },
+    { r: 1, m: 2, t1: 16, t2: 20, w: 16, l: 20 },
+    { r: 2, m: 3, p: 1, t1: 11, t2: 3, w: 11, l: 3, t1_from: { w: 1 }, t2_from: { w: 2 } },
+  ];
+  assert.equal(bracketConsistent(guillotine), false);
+  assert.equal(bracketConsistent(sixTeam({ 1: { w: 4, l: 5 }, 2: { w: 3, l: 6 }, 3: { t2: 4 }, 4: { t2: 3 } })), true);
+  assert.equal(bracketConsistent(eightTeam()), true);
 });

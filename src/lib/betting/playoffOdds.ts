@@ -43,7 +43,18 @@ export type PlayoffStatus = 'bye' | 'in' | 'out';
  * Every roster in the league has a row, eliminated or not, so the mean of a column over the league is
  * what an average team expects: the field size over the league size for `playoffs`, 1/n for `title`.
  */
-export type LadderRow = { rosterId: number; playoffs: number; semis: number; final: number; title: number };
+export type LadderRow = {
+  rosterId: number;
+  playoffs: number;
+  semis: number;
+  final: number;
+  title: number;
+  /**
+   * Rungs that are certain rather than simulated: already reached, or guaranteed by a bye or a
+   * proven clinch. A card prints those as an exact 100; anything else at 1.0 stays ">99".
+   */
+  sure?: { playoffs: boolean; semis: boolean; final: boolean; title: boolean };
+};
 
 export type PlayoffsResponse = {
   /** Before the playoffs: odds of getting in. (Once they start, see BracketResponse.) */
@@ -150,6 +161,8 @@ export type BracketTeam = {
   opponentPoints: number | null;
   /** P(alive in each later round), in `columns` order, then the title. */
   reach: number[];
+  /** Per `columns` entry: already in that round, or through to it on a bye — a fact, not a draw. */
+  sure?: boolean[];
   title: number;
 };
 

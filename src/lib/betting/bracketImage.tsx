@@ -38,11 +38,12 @@ export function matchupLine(t: BracketTeam, roundLabel: string): string {
   return `${roundLabel.toLowerCase()} vs ${t.opponent}${score}`;
 }
 
-/** Column values, with a bye's place in the next round proven rather than simulated. */
+/** Column values, with a round already reached (or a bye into it) printed as the fact it is. */
 export function bracketCells(t: BracketTeam): { text: string; p: number; proven: boolean }[] {
   const values = [...t.reach, t.title];
   return values.map((p, i) => {
-    const proven = i === 0 && t.opponent === null && t.reach.length > 0;
+    // Through on a bye, or already in that round: a fact, not a draw.
+    const proven = t.sure?.[i] === true || (i === 0 && t.opponent === null && t.reach.length > 0);
     return { text: pctText(p, proven ? 'yes' : null), p: proven ? 1 : p, proven };
   });
 }

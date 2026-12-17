@@ -42,7 +42,8 @@ export function renderBracketText(data: BracketResponse): APIEmbed {
   const cols = [...data.columns.map(c => ROUND_SHORT[c.label] ?? `r${c.round}`), 'ttl'];
   const lines = [`${pad('alive', 13)}${pad('rec', 6)}${cols.map(c => padLeft(c, 5)).join('')}`];
   for (const t of data.teams) {
-    const cells = [...t.reach, t.title].map((p, i) => pctText(p, i === 0 && t.opponent === null && t.reach.length > 0 ? 'yes' : null));
+    const cells = [...t.reach, t.title].map((p, i) =>
+      pctText(p, t.sure?.[i] === true || (i === 0 && t.opponent === null && t.reach.length > 0) ? 'yes' : null));
     lines.push(pad(`${t.seed} ${t.name.slice(0, 9)}${t.opponent === null ? '^' : ''}`, 13) + pad(recordText(t), 6) + cells.map(c => padLeft(c, 5)).join(''));
   }
   if (data.results.length) {

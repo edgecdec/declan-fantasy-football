@@ -32,11 +32,19 @@ test('ladderFromReach: semis and final are the last two rounds, whatever the fie
 
 test('finishedLadder reads how far everyone got, byes included', () => {
   const ladder = new Map(finishedLadder(decided, twelve).map(r => [r.rosterId, r]));
-  assert.deepEqual(ladder.get(1), { rosterId: 1, playoffs: 1, semis: 1, final: 1, title: 0 }); // bye, lost the final
-  assert.deepEqual(ladder.get(3), { rosterId: 3, playoffs: 1, semis: 1, final: 1, title: 1 });
-  assert.deepEqual(ladder.get(2), { rosterId: 2, playoffs: 1, semis: 1, final: 0, title: 0 }); // the third-place game is not the final
-  assert.deepEqual(ladder.get(5), { rosterId: 5, playoffs: 1, semis: 0, final: 0, title: 0 }); // fifth-place game is not the semis
-  assert.deepEqual(ladder.get(9), { rosterId: 9, playoffs: 0, semis: 0, final: 0, title: 0 });
+  // The values; the certainty flags are checked separately below.
+  const values = (id: number) => {
+    const { rosterId, playoffs, semis, final, title } = ladder.get(id)!;
+    return { rosterId, playoffs, semis, final, title };
+  };
+  assert.deepEqual(values(1), { rosterId: 1, playoffs: 1, semis: 1, final: 1, title: 0 }); // bye, lost the final
+  assert.deepEqual(values(3), { rosterId: 3, playoffs: 1, semis: 1, final: 1, title: 1 });
+  assert.deepEqual(values(2), { rosterId: 2, playoffs: 1, semis: 1, final: 0, title: 0 }); // the third-place game is not the final
+  assert.deepEqual(values(5), { rosterId: 5, playoffs: 1, semis: 0, final: 0, title: 0 }); // fifth-place game is not the semis
+  assert.deepEqual(values(9), { rosterId: 9, playoffs: 0, semis: 0, final: 0, title: 0 });
+  // A decided bracket is fact: every rung a team reached is certain.
+  assert.deepEqual(ladder.get(1)!.sure, { playoffs: true, semis: true, final: true, title: false });
+  assert.deepEqual(ladder.get(3)!.sure, { playoffs: true, semis: true, final: true, title: true });
 });
 
 test('a league average is slots over teams, so different formats add up', () => {

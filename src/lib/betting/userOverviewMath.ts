@@ -44,6 +44,8 @@ export type PlayoffsOverviewLeague = {
   status?: 'in' | 'bye' | 'out' | null;
   /** Playoffs under way: still in the winners bracket. */
   alive?: boolean;
+  /** Rungs this manager has already reached or is guaranteed (a bye): facts, printed as 100. */
+  sure?: Partial<Record<keyof Stages, boolean>>;
   me: Stages;
   avg: Stages;
 };
@@ -85,11 +87,13 @@ export type LuckOverview = {
 
 /**
  * Whether a league's chance at one rung is a fact rather than a simulation: a decided bracket, a
- * team already in a bracket under way (or knocked out of it), or a clinch or elimination proven
- * from wins. Only then may a card print 0 or 100; otherwise an extreme stays `<1` / `>99`.
+ * round already reached or guaranteed by a bye (the ladder's `sure`), a team knocked out, or a
+ * clinch or elimination proven from wins. Only then may a card print 0 or 100; otherwise an extreme stays `<1` / `>99`.
  */
 export function stageProven(l: PlayoffsOverviewLeague, key: keyof Stages): 'yes' | 'no' | null {
   const p = l.me[key];
+  // Reached already, or through on a bye: certain, whatever the simulation rounds to.
+  if (l.sure?.[key] && p >= 1) return 'yes';
   const decided = l.phase === 'final' || (l.phase === 'bracket' && (key === 'playoffs' || l.alive === false));
   if (decided && (p >= 1 || p <= 0)) return p >= 1 ? 'yes' : 'no';
   if (l.phase === 'regular' && l.status === 'out') return 'no';

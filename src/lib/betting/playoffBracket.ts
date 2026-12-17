@@ -4,8 +4,8 @@ import type { LadderRow } from '@/lib/betting/playoffOdds';
 /**
  * Live playoff odds: the rest of a league's real winners bracket, played out from where it stands.
  *
- * Sleeper's rules, as measured on completed brackets (work/ff-markets-scores/playoffs-live/*.py,
- * every one of 20 decided matches across four leagues reproduced):
+ * Sleeper's rules, as measured on completed brackets with probe scripts kept outside the repo
+ * (every one of 20 decided matches across four leagues reproduced):
  *
  *  - `playoff_round_type` is how long a round lasts: 0 one week, 1 one week but a two-week final,
  *    2 two weeks every round. A round's score is the sum of its weeks.
@@ -36,7 +36,33 @@ export type BracketMatch = {
 
 /** The championship path: the winners bracket without its placement games. */
 export function winnersPath(bracket: BracketMatch[]): BracketMatch[] {
-  return bracket.filter(m => m.p === undefined || m.p === null || m.p === 1);
+  /*
+   * A placement game is marked by `p` (3rd, 5th place) — but not always: an eight-team bracket's
+   * 5th–8th-place semis carry no `p` and are told apart only by being fed LOSERS (`t1_from: {l}`).
+   * Keeping those put every quarterfinal loser "in round two", which is how an eight-team league
+   * read >99% to reach the semis while its quarterfinal was still being played.
+   */
+  const placement = (m: BracketMatch) =>
+    (m.p !== undefined && m.p !== null && m.p !== 1) || m.t1_from?.l !== undefined || m.t2_from?.l !== undefined;
+  const games = bracket.filter(m => !placement(m));
+  const rounds = Math.max(0, ...games.map(m => m.r));
+  const final = games.find(m => m.p === 1) ?? (games.filter(m => m.r === rounds).length === 1 ? games.find(m => m.r === rounds) : undefined);
+  if (!final) return games;
+
+  // The championship path is what feeds the final through winners: walk back from it.
+  const byId = new Map(games.map(m => [m.m, m]));
+  const keep = new Set<number>([final.m]);
+  const queue = [final];
+  while (queue.length) {
+    const m = queue.pop()!;
+    for (const f of [m.t1_from, m.t2_from]) {
+      const prev = f?.w !== undefined ? byId.get(f.w) : undefined;
+      if (prev && !keep.has(prev.m)) { keep.add(prev.m); queue.push(prev); }
+    }
+  }
+  // A re-seeding bracket names no `from` into round two, so its earlier rounds join the path as-is.
+  const earliest = Math.min(...games.filter(m => keep.has(m.m)).map(m => m.r));
+  return games.filter(m => keep.has(m.m) || m.r < earliest);
 }
 
 /** Weeks of each round, from the first playoff week and `playoff_round_type`. */
@@ -162,38 +188,9 @@ export function simulateBracketLive(input: BracketSimInput): BracketSimResult {
   for (let s = 0; s < input.sims; s++) {
     const won = new Map<number, number>();
     const lost = new Map<number, number>();
-    const fromSlot = (f: BracketFrom | null | undefined) =>
-      f?.w !== undefined ? won.get(f.w) ?? null : f?.l !== undefined ? lost.get(f.l) ?? null : null;
-
     for (let r = 1; r <= rounds; r++) {
       const inRound = path.filter(m => m.r === r);
-      const slots = inRound.map(m => [m.t1 ?? fromSlot(m.t1_from), m.t2 ?? fromSlot(m.t2_from)] as (number | null)[]);
-
-      // Empty slots with no `from`: the bye teams' opponents, from last round's winners.
-      const placed = new Set(slots.flat().filter((t): t is number => t !== null));
-      const pool = path.filter(m => m.r === r - 1).map(m => won.get(m.m)).filter((t): t is number => t !== undefined && !placed.has(t));
-      if (input.reseed) {
-        // Best remaining seed meets the worst: open matches by their known team's seed, best first.
-        const open = inRound.map((_, i) => i).filter(i => slots[i].some(t => t === null))
-          .sort((a, b) => seedOf(slots[a].find(t => t !== null) ?? 0) - seedOf(slots[b].find(t => t !== null) ?? 0));
-        const worstFirst = [...pool].sort((a, b) => seedOf(b) - seedOf(a));
-        for (const i of open) {
-          const k = slots[i].indexOf(null);
-          if (k >= 0 && worstFirst.length) slots[i][k] = worstFirst.shift()!;
-        }
-      } else {
-        // Fixed bracket: the winner of the round-one pair beside this seed's own pair.
-        for (const sl of slots) {
-          const k = sl.indexOf(null);
-          const known = sl.find(t => t !== null);
-          if (k < 0 || known === undefined || known === null) continue;
-          const pos = order.indexOf(seedOf(known));
-          const partner = pos >= 0 ? (Math.floor(pos / 2) ^ 1) : -1;
-          const want = partner >= 0 ? new Set([order[partner * 2], order[partner * 2 + 1]]) : new Set<number>();
-          const hit = pool.find(t => want.has(seedOf(t))) ?? pool[0];
-          if (hit !== undefined) { sl[k] = hit; pool.splice(pool.indexOf(hit), 1); }
-        }
-      }
+      const slots = fillSlots(path, r, won, lost, seedOf, input.reseed, order, false);
 
       inRound.forEach((m, i) => {
         const [a, b] = slots[i];
@@ -231,6 +228,115 @@ export function simulateBracketLive(input: BracketSimInput): BracketSimResult {
   };
 }
 
+/**
+ * Who sits in each of round r's matches, given the winners and losers decided so far.
+ *
+ * Slots come from the bracket's named teams, then its `from` links, then — for the bye teams'
+ * empty slots, which carry no `from` — from last round's winners by the league's rule: re-seeding
+ * sends the best remaining seed to the worst survivor; a fixed bracket sends a seed to the winner
+ * of the pair beside its own. `strict` is for certainty rather than simulation: it fills an empty
+ * slot only when the answer cannot change (every match it depends on decided), never with a guess.
+ */
+function fillSlots(
+  path: BracketMatch[],
+  r: number,
+  won: Map<number, number>,
+  lost: Map<number, number>,
+  seedOf: (id: number) => number,
+  reseed: boolean,
+  order: number[],
+  strict: boolean,
+): (number | null)[][] {
+  const fromSlot = (f: BracketFrom | null | undefined) =>
+    f?.w !== undefined ? won.get(f.w) ?? null : f?.l !== undefined ? lost.get(f.l) ?? null : null;
+  const inRound = path.filter(m => m.r === r);
+  const slots = inRound.map(m => [m.t1 ?? fromSlot(m.t1_from), m.t2 ?? fromSlot(m.t2_from)] as (number | null)[]);
+
+  const prev = path.filter(m => m.r === r - 1);
+  if (strict && prev.some(m => !won.has(m.m))) return slots;
+  const placed = new Set(slots.flat().filter((t): t is number => t !== null));
+  const pool = prev.map(m => won.get(m.m)).filter((t): t is number => t !== undefined && !placed.has(t));
+  if (reseed) {
+    // Best remaining seed meets the worst: open matches by their known team's seed, best first.
+    const open = inRound.map((_, i) => i).filter(i => slots[i].some(t => t === null))
+      .sort((a, b) => seedOf(slots[a].find(t => t !== null) ?? 0) - seedOf(slots[b].find(t => t !== null) ?? 0));
+    const worstFirst = [...pool].sort((a, b) => seedOf(b) - seedOf(a));
+    for (const i of open) {
+      const k = slots[i].indexOf(null);
+      if (k >= 0 && worstFirst.length) slots[i][k] = worstFirst.shift()!;
+    }
+  } else {
+    // Fixed bracket: the winner of the round-one pair beside this seed's own pair.
+    for (const sl of slots) {
+      const k = sl.indexOf(null);
+      const known = sl.find(t => t !== null);
+      if (k < 0 || known === undefined || known === null) continue;
+      const pos = order.indexOf(seedOf(known));
+      const partner = pos >= 0 ? (Math.floor(pos / 2) ^ 1) : -1;
+      const want = partner >= 0 ? new Set([order[partner * 2], order[partner * 2 + 1]]) : new Set<number>();
+      const hit = pool.find(t => want.has(seedOf(t))) ?? (strict ? undefined : pool[0]);
+      if (hit !== undefined) { sl[k] = hit; pool.splice(pool.indexOf(hit), 1); }
+    }
+  }
+  return slots;
+}
+
+/**
+ * The teams CERTAIN to be in each round: named by the bracket, or placed there by matches already
+ * decided. `known.get(r)` holds a team that has reached round r (or has a bye into it) whatever
+ * happens next — which is what a card may print as an exact 100 rather than a simulated ">99".
+ */
+export function knownRounds(
+  bracket: BracketMatch[],
+  seeds: Map<number, number>,
+  reseed: boolean,
+): Map<number, Set<number>> {
+  const path = winnersPath(bracket).sort((a, b) => a.r - b.r || a.m - b.m);
+  const rounds = Math.max(0, ...path.map(m => m.r));
+  const field = new Set<number>();
+  for (const m of path) for (const t of [m.t1, m.t2, m.w, m.l]) if (t !== null && t !== undefined) field.add(t);
+  let size = 1;
+  while (size < field.size) size *= 2;
+  const order = bracketOrder(size);
+  const seedOf = (id: number) => seeds.get(id) ?? 99;
+
+  const won = new Map<number, number>();
+  const lost = new Map<number, number>();
+  const known = new Map<number, Set<number>>();
+  for (let r = 1; r <= rounds; r++) {
+    const inRound = path.filter(m => m.r === r);
+    const slots = fillSlots(path, r, won, lost, seedOf, reseed, order, true);
+    known.set(r, new Set(slots.flat().filter((t): t is number => t !== null)));
+    inRound.forEach(m => {
+      if (m.w === null || m.w === undefined) return;
+      won.set(m.m, m.w);
+      if (m.l !== null && m.l !== undefined) lost.set(m.m, m.l);
+    });
+  }
+  return known;
+}
+
+/**
+ * Whether the bracket is a real elimination bracket: every named slot fed by a decided match holds
+ * that match's winner (or loser). A guillotine league's "bracket" rewrites its slots (keeping
+ * `t1_original`) so that they contradict their own `from` links; simulating that would be nonsense.
+ */
+export function bracketConsistent(bracket: BracketMatch[]): boolean {
+  const byId = new Map(bracket.map(m => [m.m, m]));
+  const fed = (f: BracketFrom | null | undefined): number | null | undefined => {
+    const src = f?.w !== undefined ? byId.get(f.w) : f?.l !== undefined ? byId.get(f.l) : undefined;
+    if (!src || src.w === null || src.w === undefined) return undefined;
+    return f?.w !== undefined ? src.w : src.l;
+  };
+  return bracket.every(m => {
+    for (const [slot, from] of [[m.t1, m.t1_from], [m.t2, m.t2_from]] as const) {
+      const want = fed(from);
+      if (slot !== null && slot !== undefined && want !== undefined && want !== null && want !== slot) return false;
+    }
+    return true;
+  });
+}
+
 /** Each decided match on the winners path, with the round's summed points, in bracket order. */
 export function decidedResults(
   bracket: BracketMatch[],
@@ -255,9 +361,26 @@ export function decidedResults(
  * Works for both phases: the regular-season sim's `roundProbs` and the live bracket's `reach` share
  * this indexing.
  */
-export function ladderFromReach(rosterId: number, playoffs: number, reach: number[], rounds: number, title: number): LadderRow {
+export function ladderFromReach(
+  rosterId: number,
+  playoffs: number,
+  reach: number[],
+  rounds: number,
+  title: number,
+  sure?: { playoffs?: boolean; rounds?: Set<number>; title?: boolean },
+): LadderRow {
   const at = (r: number) => (r >= 1 ? reach[r - 1] ?? 0 : playoffs);
-  return { rosterId, playoffs, semis: at(rounds - 1), final: at(rounds), title };
+  // Certainty follows the same fallback as the values: a field too small for a semifinal reads the
+  // playoffs rung, so it is certain exactly when the playoffs are.
+  const sureAt = (r: number) => (r >= 1 ? sure?.rounds?.has(r) === true : sure?.playoffs === true);
+  const flags = {
+    playoffs: sure?.playoffs === true,
+    semis: sureAt(rounds - 1),
+    final: sureAt(rounds),
+    title: sure?.title === true,
+  };
+  const row: LadderRow = { rosterId, playoffs, semis: at(rounds - 1), final: at(rounds), title };
+  return Object.values(flags).some(Boolean) ? { ...row, sure: flags } : row;
 }
 
 /**
@@ -271,8 +394,11 @@ export function finishedLadder(bracket: BracketMatch[], rosterIds: number[]): La
   const field = new Set<number>();
   for (const m of path) for (const t of [m.t1, m.t2, m.w, m.l]) if (t !== null && t !== undefined) field.add(t);
   return rosterIds.map(id => {
-    const reach = Array.from({ length: rounds }, (_, i) =>
-      path.some(m => m.r === i + 1 && (m.t1 === id || m.t2 === id)) ? 1 : 0);
-    return ladderFromReach(id, field.has(id) ? 1 : 0, reach, rounds, champion === id ? 1 : 0);
+    const inRounds = new Set(Array.from({ length: rounds }, (_, i) => i + 1)
+      .filter(r => path.some(m => m.r === r && (m.t1 === id || m.t2 === id))));
+    const reach = Array.from({ length: rounds }, (_, i) => (inRounds.has(i + 1) ? 1 : 0));
+    // A decided bracket is all fact: every rung is certain, reached or not.
+    return ladderFromReach(id, field.has(id) ? 1 : 0, reach, rounds, champion === id ? 1 : 0,
+      { playoffs: field.has(id), rounds: inRounds, title: champion === id });
   });
 }

@@ -1,6 +1,7 @@
 import { GET as nflGames, type NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import {
-  bracketState, decidedResults, finishedLadder, ladderFromReach, roundLengthText, roundName, roundWeeks, simulateBracketLive, winnersPath,
+  bracketConsistent, bracketState, decidedResults, finishedLadder, knownRounds, ladderFromReach, roundLengthText, roundName, roundWeeks,
+  simulateBracketLive, winnersPath,
   type BracketMatch, type LiveWeekScore,
 } from '@/lib/betting/playoffBracket';
 import { playoffStatus, type BracketResponse, type LadderRow, type PlayoffsBody } from '@/lib/betting/playoffOdds';
@@ -171,7 +172,13 @@ async function computePlayoffs(leagueId: string): Promise<PlayoffsLoad> {
 
   const ladder = st.teams.map(t => {
     const r = results.find(x => x.rosterId === t.rosterId)!;
-    return ladderFromReach(t.rosterId, r.playoffProb, r.roundProbs ?? [], rounds, r.titleProb);
+    // Before the bracket exists, only a proven clinch is certain — and a proven bye, which skips
+    // round one, is certain to be alive in round two.
+    const st2 = status.get(t.rosterId) ?? null;
+    return ladderFromReach(t.rosterId, r.playoffProb, r.roundProbs ?? [], rounds, r.titleProb, {
+      playoffs: st2 === 'in' || st2 === 'bye',
+      rounds: new Set(st2 === 'bye' && byes > 0 ? [1, 2] : st2 === 'in' || st2 === 'bye' ? [1] : []),
+    });
   });
 
   return {
@@ -210,6 +217,9 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
   const raw = await fetch(`${SLEEPER_BASE}/league/${leagueId}/winners_bracket`, { cache: 'no-store' })
     .then(r => (r.ok ? (r.json() as Promise<BracketMatch[] | null>) : null))
     .catch(() => null);
+  if (raw && !bracketConsistent(raw)) {
+    return { status: 422, body: { ok: false, error: 'This league\'s playoffs are not a head-to-head bracket (guillotine or chopped?).' } };
+  }
   const bracket = winnersPath(raw ?? []);
   if (bracket.length === 0) {
     return { status: 422, body: { ok: false, error: 'Sleeper has no winners bracket for this league yet.' } };
@@ -271,6 +281,8 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
     seed: SEED,
   });
 
+  // Who is certain to be in each round already — reached it, or a bye into it. Printed as facts.
+  const known = knownRounds(bracket, seeds, reseed);
   const eliminated = new Set(bracket.filter(m => m.l !== null && m.l !== undefined).map(m => m.l as number));
   const columns = Array.from({ length: Math.max(0, rounds - currentRound) }, (_, i) => currentRound + 1 + i)
     .map(r => ({ round: r, label: roundName(r, rounds) }));
@@ -306,6 +318,7 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
         roundPoints: match ? roundPointsOf(t.rosterId) : null,
         opponentPoints: match && oppId !== null ? roundPointsOf(oppId) : null,
         reach: columns.map(c => t.reach[c.round - 1] ?? 0),
+        sure: columns.map(c => known.get(c.round)?.has(t.rosterId) === true),
         title: t.title,
       };
     })
@@ -315,7 +328,10 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
   const ladder = st.teams.map(t => {
     const s = sim.teams.find(x => x.rosterId === t.rosterId);
     return s
-      ? ladderFromReach(t.rosterId, 1, s.reach, sim.rounds, s.title)
+      ? ladderFromReach(t.rosterId, 1, s.reach, sim.rounds, s.title, {
+        playoffs: true,
+        rounds: new Set([...known.entries()].filter(([, ids]) => ids.has(t.rosterId)).map(([r]) => r)),
+      })
       : { rosterId: t.rosterId, playoffs: 0, semis: 0, final: 0, title: 0 };
   });
 
