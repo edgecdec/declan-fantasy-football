@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { BracketMatch } from '@/lib/betting/playoffBracket';
 import { classifyWeek, earlierLegWeeks, type ClassifyInput } from '@/services/week/playoffStage';
 import {
-  REGULAR_STAGE, carriedLead, headlineSections, roundView, stageNote, stageSection, stageText, type WeekStage,
+  REGULAR_STAGE, carriedLead, headlineSections, isSpectating, roundView, stageNote, stageSection, stageText, type WeekStage,
 } from '@/services/week/weekSections';
 import { winProbability } from '@/services/betting/liveOdds';
 import { withLead } from '@/services/week/weeklyOutlook';
@@ -336,4 +336,11 @@ test('bot /week card: a two-week round and a set-aside line render at the planne
   };
   const png = Buffer.from(await (await renderWeekImage(data)).arrayBuffer());
   assert.equal(png.readUInt32BE(20), weekImageHeight(data));
+});
+
+test('chop watch: a guillotine league I was chopped from is spectated, not listed as "no game"', () => {
+  assert.equal(isSpectating({ format: 'chopped', kind: 'out' }), true);
+  assert.equal(isSpectating({ format: 'chopped', kind: 'bye' }), false);
+  assert.equal(isSpectating({ format: 'redraft', kind: 'out' }), false, 'knocked out of a bracket is still "no game"');
+  assert.equal(isSpectating({ format: 'dynasty', kind: 'bye' }), false);
 });

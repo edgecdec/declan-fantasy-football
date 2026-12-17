@@ -15,6 +15,7 @@ import MatchupScoreboard from '@/components/week/MatchupScoreboard';
 import ChoppedScoreboard from '@/components/week/ChoppedScoreboard';
 import WinRatingScale from '@/components/week/WinRatingScale';
 import RatingBreakdown from '@/components/week/RatingBreakdown';
+import ChopWatch from '@/components/week/ChopWatch';
 import PlayFeed from '@/components/plays/PlayFeed';
 import { rateWinProbability } from '@/services/week/winRating';
 import useRememberedUsername from '@/hooks/useRememberedUsername';
@@ -27,7 +28,7 @@ import {
   WeeklyOutlook, buildRootingRows, buildWeeklyOutlook, playerName,
 } from '@/services/week/weeklyOutlook';
 import {
-  WEEK_SECTIONS, WEEK_SECTION_TITLE, WeekSection, headlineSections, roundView, sideRecordText, sideRecords,
+  WEEK_SECTIONS, WEEK_SECTION_TITLE, WeekSection, headlineSections, isSpectating, roundView, sideRecordText, sideRecords,
   stageSection, stageText,
 } from '@/services/week/weekSections';
 import {
@@ -600,35 +601,83 @@ const SECTION_BLURB: Record<WeekSection, string> = {
  * games within a round but can never lift a toilet-bowl game above a semifinal. Leagues with no
  * game this week follow as one compact list.
  */
-function MatchupsView({ rows, idle }: { rows: WeekRow[]; idle: IdleLeague[] }) {
-  if (rows.length === 0 && idle.length === 0) {
+/** A guillotine league to draw a chop watch for, and my roster in it to highlight. */
+type ChopLeague = { leagueId: string; rosterId: number | null };
+
+/**
+ * The matchups, in sections by what is at stake, with a Chop watch for every guillotine league.
+ *
+ * A guillotine league I am alive in keeps its row in the regular season and gets its chop watch
+ * right under that section's table. One I have been chopped from has nothing of mine left to
+ * price, but the chop line is still worth following, so instead of a line under "no game this
+ * week" it gets a section of its own after the consolation games.
+ */
+function MatchupsView({ rows, idle, chopAlive, spectating, week }: {
+  rows: WeekRow[];
+  idle: IdleLeague[];
+  chopAlive: ChopLeague[];
+  spectating: IdleLeague[];
+  week: number;
+}) {
+  if (rows.length === 0 && idle.length === 0 && spectating.length === 0) {
     return <Alert severity="info">No matchups in the selected formats.</Alert>;
   }
   const groups = WEEK_SECTIONS
     .map(section => ({ section, rows: rows.filter(r => r.section === section) }))
     .filter(g => g.rows.length > 0);
   // A plain regular-season week is one section; a heading over it would only repeat the page title.
-  const headed = idle.length > 0 || groups.length > 1 || groups.some(g => g.section !== 'regular');
+  const headed = idle.length > 0 || spectating.length > 0 || groups.length > 1 || groups.some(g => g.section !== 'regular');
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       {groups.map(g => (
         <Box key={g.section}>
           {headed && (
-            <Box sx={{ mb: 1 }}>
-              <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3 }}>
-                {WEEK_SECTION_TITLE[g.section]}
-                <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400, ml: 1, fontSize: '0.9rem' }}>
-                  {g.rows.length}
-                </Box>
-              </Typography>
-              <Typography variant="caption" color="text.secondary">{SECTION_BLURB[g.section]}</Typography>
-            </Box>
+            <SectionHeading title={WEEK_SECTION_TITLE[g.section]} count={g.rows.length} blurb={SECTION_BLURB[g.section]} />
           )}
           <MatchupTable rows={g.rows} />
+          {g.section === 'regular' && chopAlive.map(c => (
+            <ChopWatchBlock key={c.leagueId} leagueId={c.leagueId} rosterId={c.rosterId} week={week} />
+          ))}
         </Box>
       ))}
+      {spectating.length > 0 && (
+        <Box>
+          <SectionHeading
+            title="Chop watch (spectating)"
+            count={spectating.length}
+            blurb="Guillotine leagues you have been chopped from: who is next to go, and who is left to win it."
+          />
+          {spectating.map(l => (
+            <ChopWatchBlock key={l.leagueId} leagueId={l.leagueId} rosterId={l.rosterId ?? null} week={week} />
+          ))}
+        </Box>
+      )}
       {idle.length > 0 && <IdleList idle={idle} />}
     </Box>
+  );
+}
+
+function SectionHeading({ title, count, blurb }: { title: string; count: number; blurb: string }) {
+  return (
+    <Box sx={{ mb: 1 }}>
+      <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3 }}>
+        {title}
+        <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400, ml: 1, fontSize: '0.9rem' }}>
+          {count}
+        </Box>
+      </Typography>
+      <Typography variant="caption" color="text.secondary">{blurb}</Typography>
+    </Box>
+  );
+}
+
+/** One league's chop line, for the week the page is on, with my roster highlighted. */
+function ChopWatchBlock({ leagueId, rosterId, week }: { leagueId: string; rosterId: number | null; week: number }) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2, mt: 1.5 }}>
+      <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>Chop watch</Typography>
+      <ChopWatch leagueId={leagueId} myRosterId={rosterId} week={week} />
+    </Paper>
   );
 }
 
@@ -1250,6 +1299,10 @@ export default function WeekPage() {
     [shownMatchups, shownEliminations, shownLineupOnly, shownIdle],
   );
   const liveNow = weekRows.filter(r => r.status === 'live').length;
+  // Guillotine leagues I am still alive in, for a chop watch under the regular season.
+  const chopAlive: ChopLeague[] = shownEliminations
+    .filter(e => e.format === 'chopped' && !e.eliminated)
+    .map(e => ({ leagueId: e.leagueId, rosterId: e.field.find(f => f.isMe)?.rosterId ?? null }));
 
   return (
     <Container maxWidth="xl" sx={{ mt: 4, mb: 4 }}>
@@ -1379,7 +1432,15 @@ export default function WeekPage() {
             <Tab label="The Zone" />
           </Tabs>
 
-          {tab === 0 && <MatchupsView rows={weekRows} idle={shownIdle} />}
+          {tab === 0 && (
+            <MatchupsView
+              rows={weekRows}
+              idle={shownIdle.filter(l => !isSpectating(l))}
+              chopAlive={chopAlive}
+              spectating={shownIdle.filter(isSpectating)}
+              week={data.week}
+            />
+          )}
           {tab === 1 && <RootingView rows={shownRooting} />}
           {/* Takes the week from this page rather than owning a picker, so the tab can never
               disagree with the header about which week it is showing. */}

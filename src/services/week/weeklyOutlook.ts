@@ -84,6 +84,8 @@ export type IdleLeague = {
   /** "on bye; next game week 16", "out — lost the quarterfinal". */
   label: string;
   nextWeek: number | null;
+  /** My roster, where I still have one: the guillotine roster I was chopped with. */
+  rosterId?: number | null;
 };
 
 /** A league a player is starting in, and whether that league has a real opponent. */
@@ -484,6 +486,7 @@ export async function buildWeeklyOutlook(
           kind: 'out',
           label: 'eliminated — no roster left',
           nextWeek: null,
+          rosterId: result?.myRosterId ?? null,
         });
       } else {
         skipped.push({ leagueId: lg.leagueId, leagueName: lg.leagueName, reason: 'no lineup set for this week yet' });
@@ -692,8 +695,8 @@ async function buildNoOpponentLeague(
   week: number,
   userId: string,
   games: NflGamesResponse | null,
-): Promise<{ lineup: LineupOnlyLeague | null; elimination: EliminationRisk | null }> {
-  const nothing = { lineup: null, elimination: null };
+): Promise<{ lineup: LineupOnlyLeague | null; elimination: EliminationRisk | null; myRosterId: number | null }> {
+  const nothing = { lineup: null, elimination: null, myRosterId: null };
   const [league, rosters, matchups, users] = await Promise.all([
     SleeperService.getLeague(leagueId),
     SleeperService.getRosters(leagueId),
@@ -795,7 +798,7 @@ async function buildNoOpponentLeague(
     eliminatedHere: myStarters.length === 0,
   });
 
-  return { lineup, elimination };
+  return { lineup, elimination, myRosterId: myRoster.roster_id };
 }
 
 /**

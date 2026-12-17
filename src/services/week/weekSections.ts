@@ -183,3 +183,12 @@ export function sideRecords(
 export function sideRecordText(r: SideRecord): string {
   return `${r.label} ${r.expectedWins.toFixed(1)}–${(r.games - r.expectedWins).toFixed(1)}`;
 }
+
+/**
+ * A guillotine league I have been chopped from. On /week it gets a chop watch in a section of its
+ * own rather than a line under "no game this week": nothing of mine is left to price, but the chop
+ * line is still worth following.
+ */
+export function isSpectating(l: { format: string; kind: 'bye' | 'out' }): boolean {
+  return l.format === 'chopped' && l.kind === 'out';
+}
