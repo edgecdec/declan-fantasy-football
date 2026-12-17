@@ -6,6 +6,7 @@ import { loadLuck, NO_WINS_MESSAGE } from '@/lib/betting/luckData';
 import { renderSurvival, type SurvivalMatchup } from '../bot/src/matchupView';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import type { StarterInput } from '@/services/betting/liveOdds';
+import { buildWeeklyOutlook } from '@/services/week/weeklyOutlook';
 
 /**
  * The guillotine half of the roster-cap fixture: a league with no head-to-head opponent.
@@ -29,6 +30,7 @@ function serveFixture(fx: RosterCapFixture): () => void {
     [`/league/${LEAGUE}/rosters`, fx.rosters],
     [`/league/${LEAGUE}/users`, fx.users],
     ['/state/nfl', (fx as unknown as { nflState: unknown }).nflState],
+    [`/user/${fx.myUserId}/leagues/nfl/${SEASON}`, [fx.league]],
   ]);
   for (const [week, rows] of Object.entries(fx.matchups)) routes.set(`/league/${LEAGUE}/matchups/${week}`, rows);
   for (const [week, rows] of Object.entries(fx.projections)) routes.set(`/projections/nfl/regular/${SEASON}/${week}`, rows);
@@ -51,16 +53,23 @@ function serveFixture(fx: RosterCapFixture): () => void {
  * player can fall through to "unknown" and price as zero because a team code was missing.
  */
 function allPreGames(fx: RosterCapFixture): NflGamesResponse {
+  return gamesIn(fx, () => 'pre');
+}
+
+/** One game per team, each in the state `stateOf` picks, so a test can put half the league mid-game. */
+function gamesIn(fx: RosterCapFixture, stateOf: (team: string, i: number) => 'pre' | 'in' | 'post'): NflGamesResponse {
   const teams = new Set<string>(['WSH', 'LV']);
   for (const row of Object.values(fx.players)) if (row.t) teams.add(row.t);
-  const list = [...teams];
+  const games = [...teams].sort().map((team, i) => {
+    const state = stateOf(team, i);
+    const remainingMinutes = state === 'pre' ? 60 : state === 'post' ? 0 : 25;
+    return { id: `g-${team}`, name: team, state, detail: '', period: state === 'in' ? 3 : 0, clock: '10:00', remainingMinutes, teams: [team] };
+  });
   return {
     ok: true,
     week: 15,
-    games: [{
-      id: 'g', name: 'all', state: 'pre', detail: '', period: 0, clock: '15:00', remainingMinutes: 60, teams: list,
-    }],
-    teamToGame: Object.fromEntries(list.map(t => [t, 'g'])),
+    games,
+    teamToGame: Object.fromEntries(games.map(g => [g.name, g.id])),
     fetchedAt: new Date(0).toISOString(),
   };
 }
@@ -151,6 +160,47 @@ test('a head-to-head league has no survival picture, so /matchup prices it as a 
     restore();
   }
 });
+
+/**
+ * /matchup and the This Week page must give the same chop odds.
+ *
+ * They are two loaders over the same model (bestLineupsByRoster, sideDistribution,
+ * eliminationProbabilities), so the numbers can only drift if one of them changes what it feeds in.
+ * Before kickoff, mid-slate and with every game final, for a live seat.
+ */
+for (const [label, week, stateOf] of [
+  ['before kickoff', 15, () => 'pre'],
+  ['mid-slate', 15, (_: string, i: number) => (['pre', 'in', 'post'] as const)[i % 3]],
+  ['every game final', 14, () => 'post'],
+] as const) {
+  test(`/matchup survival and This Week agree on the chop odds: ${label}`, async () => {
+    const fx = rosterCapFixture();
+    const restore = serveFixture(fx);
+    try {
+      const games = gamesIn(fx, stateOf as (t: string, i: number) => 'pre' | 'in' | 'post');
+      const myRosterId = fx.rosters.find(r => r.owner_id === fx.myUserId)!.roster_id;
+      const outlook = await buildWeeklyOutlook(fx.myUserId, SEASON, week, { games });
+      const page = outlook.eliminations.find(e => e.leagueId === LEAGUE);
+      const bot = await loadSurvival(LEAGUE, week, myRosterId, games);
+      assert.ok(page && bot, 'both views price the league');
+      assert.ok(bot.field.length >= 2);
+
+      assert.equal(page.activeRosters, bot.alive);
+      const pageById = new Map(page.field.map(r => [r.rosterId, r]));
+      for (const r of bot.field) {
+        const p = pageById.get(r.rosterId);
+        assert.ok(p, `roster ${r.rosterId} is in both fields`);
+        assert.ok(Math.abs(p.projected - r.projected) < 1e-6, `roster ${r.rosterId} projected ${p.projected} vs ${r.projected}`);
+        assert.ok(Math.abs(p.banked - r.banked) < 1e-6);
+        assert.ok(Math.abs(p.probability - r.outProbability) < 1e-9);
+        assert.equal(p.playersRemaining, r.playersRemaining);
+      }
+      assert.ok(Math.abs(page.probability - (bot.me?.outProbability ?? 0)) < 1e-9);
+    } finally {
+      restore();
+    }
+  });
+}
 
 /** A starter with a known distribution: a projection still to play, or points already in. */
 const starter = (projected: number, actual = 0, gameState: 'pre' | 'post' = 'pre'): StarterInput => ({
