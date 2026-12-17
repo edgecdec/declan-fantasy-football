@@ -30,8 +30,10 @@ import SortIcon from '@mui/icons-material/Sort';
 import HistoryIcon from '@mui/icons-material/History';
 import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
-import { SleeperService } from '@/services/sleeper/sleeperService';
+import CareerTradeView from '@/components/analytics/CareerTradeView';
+import { SleeperService, SleeperLeague } from '@/services/sleeper/sleeperService';
 import { evaluateTradeEfficiency, fetchHistoricalTradeEfficiency } from '@/services/stats/tradeEfficiency';
+import { isCareerLeague } from '@/services/stats/careerTrades';
 import { TradeEfficiencyResult, TradeEfficiencySide, HistoricalTradeData } from '@/types/trade';
 import { getPositionColor } from '@/constants/colors';
 import useTableSort from '@/hooks/useTableSort';
@@ -222,6 +224,10 @@ export default function TradeEvaluatorPage() {
   const [historicalData, setHistoricalData] = React.useState<HistoricalTradeData | null>(null);
   const [historicalLoading, setHistoricalLoading] = React.useState(false);
   const historicalFetchedRef = React.useRef(false);
+  const [league, setLeague] = React.useState<SleeperLeague | null>(null);
+  // Dynasty and keeper leagues open on the Career view; redraft never sees the toggle.
+  const [view, setView] = React.useState<'career' | 'season'>('season');
+  const careerLeague = isCareerLeague(league);
 
   const sortedTrades = React.useMemo(() => {
     const copy = [...trades];
@@ -244,6 +250,9 @@ export default function TradeEvaluatorPage() {
     (async () => {
       try {
         const league = await SleeperService.getLeague(leagueId);
+        if (cancelled) return;
+        setLeague(league);
+        if (isCareerLeague(league)) setView('career');
         const leagueSeason = league?.season || '';
         const result = await evaluateTradeEfficiency(leagueId, leagueSeason);
         if (cancelled) return;
@@ -283,7 +292,7 @@ export default function TradeEvaluatorPage() {
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
       <PageHeader
         title="Trade Evaluator"
-        subtitle={leagueName ? `${leagueName} — ${season}` : 'Loading...'}
+        subtitle={leagueName ? `${leagueName} — ${view === 'career' ? 'every season' : season}` : 'Loading...'}
         action={
           <Button component={Link} href="/league-history" startIcon={<ArrowBackIcon />} variant="outlined">
             Back to League History
@@ -291,6 +300,22 @@ export default function TradeEvaluatorPage() {
         }
       />
 
+      {careerLeague && league && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 2 }}>
+          <ToggleButtonGroup value={view} exclusive size="small" onChange={(_, v) => { if (v) setView(v); }}>
+            <Tooltip title="Every trade in the league's history, each player followed across seasons until today" arrow>
+              <ToggleButton value="career">Career (all seasons)</ToggleButton>
+            </Tooltip>
+            <Tooltip title="This season's trades, judged on this season only" arrow>
+              <ToggleButton value="season">This season</ToggleButton>
+            </Tooltip>
+          </ToggleButtonGroup>
+        </Box>
+      )}
+
+      {view === 'career' && league && <CareerTradeView league={league} />}
+
+      {view === 'season' && (<>
       {loading && (
         <Paper sx={{ p: 3, mb: 2 }}>
           <Typography align="center" gutterBottom>Evaluating trades...</Typography>
@@ -351,6 +376,7 @@ export default function TradeEvaluatorPage() {
       {sortedTrades.map((trade) => (
         <TradeCard key={trade.transactionId} trade={trade} />
       ))}
+      </>)}
     </Container>
   );
 }

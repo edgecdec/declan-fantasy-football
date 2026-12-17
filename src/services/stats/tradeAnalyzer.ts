@@ -45,13 +45,15 @@ function buildRosterUsernameMap(
   return { rosterToUsername, rosterToOwnerId };
 }
 
-function parseTrade(
+/**
+ * Every side of a trade, with what each one received. A three-team trade has three; the
+ * single-season evaluator keeps only the first two (see parseTrade), the career one keeps all.
+ */
+export function parseTradeSides(
   tx: SleeperTransaction,
   rosterToUsername: Record<number, string>,
   rosterToOwnerId: Record<number, string>,
-): TradeData | null {
-  if (tx.roster_ids.length < 2) return null;
-
+): TradeSide[] {
   const sideMap = new Map<number, TradeSide>();
   for (const rid of tx.roster_ids) {
     sideMap.set(rid, {
@@ -79,7 +81,16 @@ function parseTrade(
     sideMap.get(wb.receiver)?.faab.push(wb.amount);
   }
 
-  const sides = Array.from(sideMap.values());
+  return Array.from(sideMap.values());
+}
+
+function parseTrade(
+  tx: SleeperTransaction,
+  rosterToUsername: Record<number, string>,
+  rosterToOwnerId: Record<number, string>,
+): TradeData | null {
+  if (tx.roster_ids.length < 2) return null;
+  const sides = parseTradeSides(tx, rosterToUsername, rosterToOwnerId);
   if (sides.length < 2) return null;
 
   return {

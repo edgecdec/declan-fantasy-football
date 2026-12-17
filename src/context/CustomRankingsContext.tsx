@@ -17,7 +17,7 @@ type PlayerLoader = () => Promise<{ default: Player[] }>;
 // Keys mirror dynastyVariantKey()/redraftVariantKey()'s "|"-joined format; the
 // import paths underneath are the underscore-joined filenames the generator
 // scripts write.
-const DYNASTY_LOADERS: Record<string, PlayerLoader> = {
+export const DYNASTY_LOADERS: Record<string, PlayerLoader> = {
   '1qb|ppr0|te_none': () => import('../../data/dynasty/dynasty_1qb_ppr0_te_none.json') as unknown as Promise<{ default: Player[] }>,
   '1qb|ppr0|te_plus': () => import('../../data/dynasty/dynasty_1qb_ppr0_te_plus.json') as unknown as Promise<{ default: Player[] }>,
   '1qb|ppr0|te_plus_plus': () => import('../../data/dynasty/dynasty_1qb_ppr0_te_plus_plus.json') as unknown as Promise<{ default: Player[] }>,

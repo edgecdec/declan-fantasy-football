@@ -17,6 +17,8 @@ custom_value: 0 -- see rationale in that block below.
 import json
 import math
 import os
+from datetime import datetime, timezone
+
 import requests
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data')
@@ -101,6 +103,20 @@ def build_rankings(raw, kickers_and_def):
     return final_rankings
 
 
+def build_pick_values(raw):
+    """FantasyCalc's draft-pick values, e.g. {"2027 1st": 2751, "2027 1st (Early)": 4903}.
+
+    The trades page values a still-pending pick with these: one traded for a future season
+    has no player attached until that season's draft, so there are no points to count yet.
+    """
+    picks = {}
+    for entry in raw:
+        p = entry.get('player', {})
+        if p.get('position') == 'PICK' and p.get('name'):
+            picks[p['name']] = entry.get('value') or 0
+    return dict(sorted(picks.items()))
+
+
 def load_kickers_and_def():
     try:
         with open(REDRAFT_RANKINGS_FILE, 'r') as f:
@@ -116,6 +132,7 @@ def generate_dynasty_rankings():
     kickers_and_def = load_kickers_and_def()
 
     manifest = []
+    pick_values = {}
     for num_qbs in NUM_QBS_OPTIONS:
         for ppr_slug, ppr in PPR_OPTIONS:
             for tep_slug, tep_param in TEP_OPTIONS:
@@ -129,11 +146,22 @@ def generate_dynasty_rankings():
                     json.dump(rankings, f, indent=2)
                 print(f"  -> {len(rankings)} players saved to {out_file}")
                 manifest.append(key)
+                pick_values[key] = build_pick_values(raw)
 
     manifest_file = os.path.join(OUTPUT_DIR, 'manifest.json')
     with open(manifest_file, 'w') as f:
         json.dump(sorted(manifest), f, indent=2)
     print(f"Generated {len(manifest)} dynasty rankings variants. Manifest saved to {manifest_file}")
+
+    # One small file for every variant's pick values, rather than 18 more files of ~24 rows.
+    picks_file = os.path.join(OUTPUT_DIR, 'dynasty_picks.json')
+    with open(picks_file, 'w') as f:
+        json.dump({
+            'source': 'FantasyCalc',
+            'generated_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'variants': pick_values,
+        }, f, indent=2)
+    print(f"Pick values for {len(pick_values)} variants saved to {picks_file}")
 
 
 if __name__ == "__main__":
