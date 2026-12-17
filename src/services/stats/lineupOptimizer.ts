@@ -4,19 +4,27 @@ import {
   WeeklyDecision, PositionAccuracy, SeasonDecisionSummary,
 } from '@/types/lineup';
 import { completedWeekCount, getNflStateOrFallback } from '@/services/common/seasonService';
-import { BENCH_SLOTS, SLOT_ELIGIBILITY, SLOT_PRIORITY } from '@/services/stats/lineupSlots';
+import {
+  BENCH_SLOTS, eligiblePositions, fantasyPosition, solveOptimalLineup,
+} from '@/services/stats/lineupSlots';
 import { calculateProjectedPoints } from '@/services/stats/scoring';
 import playerData from '../../../data/sleeper_players.json';
 
-type PlayerRecord = { first_name: string; last_name: string; position: string };
+type PlayerRecord = {
+  first_name: string;
+  last_name: string;
+  position: string;
+  fantasy_positions?: string[] | null;
+};
 const players = (playerData as unknown as { players: Record<string, PlayerRecord> }).players ?? {};
 
 // Slot rules live in lineupSlots so server-side code can use them without
 // pulling in the 22 MB player database this module imports.
 export { BENCH_SLOTS, SLOT_ELIGIBILITY, SLOT_PRIORITY } from '@/services/stats/lineupSlots';
 
+/** Fantasy position (DB for a cornerback), the one a lineup slot is defined in. */
 function getPlayerPosition(playerId: string): string {
-  return players[playerId]?.position || 'UNKNOWN';
+  return fantasyPosition(players[playerId]?.position) || 'UNKNOWN';
 }
 
 function getPlayerName(playerId: string): string {
@@ -29,47 +37,28 @@ export { calculateProjectedPoints } from '@/services/stats/scoring';
 type PlayerCandidate = { playerId: string; position: string; projectedPoints: number };
 
 /**
- * Greedy optimal lineup solver.
- * Fills most-restrictive single-position slots first, then flex slots,
- * always picking the highest-projected eligible player remaining.
+ * The optimal lineup by projection. Exact — see `solveOptimalLineup` for why greedy was not.
+ * A slot nobody on the roster can fill is left out, as before.
  */
 function solveLineup(pool: PlayerCandidate[], rosterPositions: string[]): LineupSlot[] {
-  // Count starting slots grouped by type, ordered by priority
-  const slotCounts = new Map<string, number>();
-  for (const slot of rosterPositions) {
-    if (BENCH_SLOTS.has(slot)) continue;
-    slotCounts.set(slot, (slotCounts.get(slot) || 0) + 1);
-  }
-
-  const orderedSlots: Array<{ name: string; count: number }> = [];
-  for (const name of SLOT_PRIORITY) {
-    const count = slotCounts.get(name);
-    if (count) { orderedSlots.push({ name, count }); slotCounts.delete(name); }
-  }
-  // Any remaining unknown slot types
-  for (const [name, count] of slotCounts) orderedSlots.push({ name, count });
-
-  // Sort pool descending by projected points
-  const available = [...pool].sort((a, b) => b.projectedPoints - a.projectedPoints);
-  const used = new Set<string>();
+  const slots = rosterPositions.filter(s => !BENCH_SLOTS.has(s));
+  const seated = solveOptimalLineup(
+    slots,
+    pool,
+    p => p.projectedPoints,
+    p => eligiblePositions(players[p.playerId]).concat(p.position),
+  );
   const lineup: LineupSlot[] = [];
-
-  for (const { name, count } of orderedSlots) {
-    const eligible = SLOT_ELIGIBILITY[name] || [name];
-    for (let i = 0; i < count; i++) {
-      const best = available.find(p => !used.has(p.playerId) && eligible.includes(p.position));
-      if (best) {
-        used.add(best.playerId);
-        lineup.push({
-          slot: name,
-          playerId: best.playerId,
-          playerName: getPlayerName(best.playerId),
-          position: best.position,
-          projectedPoints: best.projectedPoints,
-        });
-      }
-    }
-  }
+  seated.forEach((best, i) => {
+    if (!best) return;
+    lineup.push({
+      slot: slots[i],
+      playerId: best.playerId,
+      playerName: getPlayerName(best.playerId),
+      position: best.position,
+      projectedPoints: best.projectedPoints,
+    });
+  });
   return lineup;
 }
 
@@ -196,6 +185,9 @@ export async function analyzeStartSitDecisions(
   const league = await SleeperService.getLeague(leagueId);
   if (!league) return null;
 
+  // Best ball: Sleeper sets every lineup itself, so there is no decision to grade.
+  if (league.settings?.best_ball === 1) return null;
+
   const rosters = await SleeperService.getRosters(leagueId);
   const userRoster = rosters.find(r => r.owner_id === userId);
   if (!userRoster) return null;
@@ -293,6 +285,8 @@ export async function analyzeLeagueAllManagers(
 ): Promise<SeasonDecisionSummary[]> {
   const league = await SleeperService.getLeague(leagueId);
   if (!league) return [];
+  // Best ball: Sleeper sets every lineup itself, so there is no decision to grade.
+  if (league.settings?.best_ball === 1) return [];
 
   const rosters = await SleeperService.getRosters(leagueId);
   const leagueAny = league as SleeperLeague & {

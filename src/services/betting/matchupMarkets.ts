@@ -9,7 +9,7 @@ import {
   LineupCandidate,
   StreamedSlot,
 } from '@/services/betting/bestLineup';
-import { BENCH_SLOTS } from '@/services/stats/lineupSlots';
+import { BENCH_SLOTS, eligiblePositions, fantasyPosition } from '@/services/stats/lineupSlots';
 import playerData from '../../../data/sleeper_players.json';
 import {
   StarterInput,
@@ -38,6 +38,7 @@ import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 type PlayerRow = {
   team?: string | null;
   position?: string | null;
+  fantasy_positions?: string[] | null;
   first_name?: string | null;
   last_name?: string | null;
 };
@@ -149,6 +150,16 @@ function playerTeam(playerId: string): string | undefined {
   return TEAM_ALIASES[team] ?? team;
 }
 
+/** The fantasy position a player scores at — DB for a cornerback, which is what an IDP slot asks for. */
+export function playerPosition(playerId: string): string | null {
+  return fantasyPosition(PLAYERS[playerId]?.position);
+}
+
+/** True when Sleeper sets this league's lineups itself, from the whole roster. */
+export function isBestBall(league: { settings?: Record<string, unknown> | null } | null | undefined): boolean {
+  return league?.settings?.best_ball === 1;
+}
+
 export function playerName(playerId: string): string {
   const p = PLAYERS[playerId];
   if (!p) return playerId;
@@ -169,9 +180,11 @@ function buildCandidate(
   const gameId = team ? games.teamToGame[team] : undefined;
   const game = gameId ? games.games.find(g => g.id === gameId) : undefined;
   const rawProjection = projections[playerId];
+  const positions = eligiblePositions(PLAYERS[playerId]);
   const candidate: LineupCandidate = {
     playerId,
-    position: PLAYERS[playerId]?.position ?? null,
+    position: playerPosition(playerId),
+    ...(positions.length > 1 ? { positions } : {}),
     actualPoints,
     projectedPoints: calculateProjectedPoints(rawProjection, scoringSettings),
     // No game found (bye, free agent, unmapped code) means no upside left, and
@@ -210,6 +223,8 @@ function buildStarters(
   freeAgents: LineupCandidate[],
   streamsByPosition: Map<string, number>,
   defenceModel: DefenceModel | null,
+  /** Best ball: Sleeper picks from the whole roster, so IR and taxi are the only ones left out. */
+  bestBall: { reserve: Set<string> } | null = null,
 ): {
   starters: StarterInput[];
   promoted: LineupCandidate[];
@@ -230,12 +245,14 @@ function buildStarters(
 
   const startingSet = new Set(starterIds.filter(p => p && p !== '0'));
   const bench = (matchup.players ?? [])
-    .filter(pid => pid && pid !== '0' && !startingSet.has(pid))
+    .filter(pid => pid && pid !== '0' && !startingSet.has(pid) && !bestBall?.reserve.has(pid))
     .map(pid => buildCandidate(
       pid, playersPoints[pid] ?? 0, projections, scoringSettings, games, liveStats, defenceModel,
     ));
 
-  const best = bestAvailableLineup(rosterPositions, current, bench, freeAgents, streamsByPosition);
+  const best = bestAvailableLineup(
+    rosterPositions, current, bench, freeAgents, streamsByPosition, { bestBall: bestBall !== null },
+  );
 
   return {
     starters: best.starters.map(c => ({
@@ -314,7 +331,7 @@ function lineupEntry(
     slot,
     playerId: pid,
     name: playerName(pid),
-    position: PLAYERS[pid]?.position ?? null,
+    position: playerPosition(pid),
     points,
     projectedPoints,
     gameState: game ? game.state : ('unknown' as const),
@@ -383,6 +400,13 @@ function buildFreeAgentPool(
   return pool;
 }
 
+/** Each roster's IR and taxi players: rostered, but unable to score. */
+function reserveSets(
+  rosters: { roster_id: number; reserve?: string[] | null; taxi?: string[] | null }[],
+): Map<number, Set<string>> {
+  return new Map(rosters.map(r => [r.roster_id, new Set([...(r.reserve ?? []), ...(r.taxi ?? [])])]));
+}
+
 /**
  * Every roster's best available lineup for a week, keyed by roster id — with no pairing.
  *
@@ -417,12 +441,18 @@ export async function bestLineupsByRoster(
     season: league.season, week, scoring: scoringSettings, projections, label: leagueId,
   });
   const live = matchups.filter(m => (m.starters ?? []).some(pid => pid && pid !== '0'));
-  const freeAgents = buildFreeAgentPool(rosters, projections, scoringSettings, games, defenceModel);
+  const bestBall = isBestBall(league);
+  const reserveByRoster = reserveSets(rosters);
+  // Best ball takes nobody off waivers, so the pool would be built for nothing.
+  const freeAgents = bestBall
+    ? []
+    : buildFreeAgentPool(rosters, projections, scoringSettings, games, defenceModel);
   const lineups = priceWithStreamContention(demand =>
     live.map(m =>
       buildStarters(
         m, rosterPositions, projections, scoringSettings, games, liveStats, freeAgents, demand,
         defenceModel,
+        bestBall ? { reserve: reserveByRoster.get(m.roster_id) ?? new Set() } : null,
       ),
     ),
   );
@@ -477,7 +507,7 @@ export async function buildMatchupMarkets(
   });
 
   const ownerByRoster = new Map(rosters.map(r => [r.roster_id, r.owner_id ?? null]));
-  const reserveByRoster = new Map(rosters.map(r => [r.roster_id, new Set([...(r.reserve ?? []), ...(r.taxi ?? [])])]));
+  const reserveByRoster = reserveSets(rosters);
   const userById = new Map(users.map(u => [u.user_id, u]));
 
   const pairs = new Map<number, SleeperMatchup[]>();
@@ -488,7 +518,10 @@ export async function buildMatchupMarkets(
     pairs.set(m.matchup_id, list);
   }
 
-  const freeAgents = buildFreeAgentPool(rosters, projections, scoringSettings, gamesRes, defenceModel);
+  const bestBall = isBestBall(league);
+  const freeAgents = bestBall
+    ? []
+    : buildFreeAgentPool(rosters, projections, scoringSettings, gamesRes, defenceModel);
 
   /*
    * Every side is built together, repeatedly, until waiver contention settles — how thin the
@@ -503,6 +536,7 @@ export async function buildMatchupMarkets(
       buildStarters(
         m, rosterPositions, projections, scoringSettings, gamesRes, liveStats, freeAgents, demand,
         defenceModel,
+        bestBall ? { reserve: reserveByRoster.get(m.roster_id) ?? new Set() } : null,
       ),
     ),
   );

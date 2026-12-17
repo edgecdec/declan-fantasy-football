@@ -93,9 +93,82 @@ def process_data(players, stats):
         "players": players
     }
 
+
+# Sleeper's football positions for a defender, as the fantasy group an IDP slot asks for.
+# Mirrors FANTASY_POSITION_ALIASES in src/services/stats/lineupSlots.ts.
+IDP_ALIASES = {'DE': 'DL', 'DT': 'DL', 'NT': 'DL', 'OLB': 'LB', 'ILB': 'LB', 'MLB': 'LB',
+               'CB': 'DB', 'S': 'DB', 'SS': 'DB', 'FS': 'DB'}
+OFFENCE_POSITIONS = {'QB', 'RB', 'WR', 'TE', 'K', 'DEF'}
+IDP_POSITIONS = {'DL', 'LB', 'DB'}
+
+
+def _display_name(p):
+    # Team defences carry no full_name, hence the first/last fallback.
+    return p.get('full_name') or ' '.join(
+        x for x in (p.get('first_name'), p.get('last_name')) if x
+    ) or None
+
+
+def slim_index(players):
+    """Position, team and name for every player who can occupy a starting slot.
+
+    The full file is ~22MB, which is fine in a client bundle that already ships it but not
+    something to parse in the Next server process on a 1.9GB box, so pricing reads this.
+
+    Offence (QB/RB/WR/TE/K/DEF) is kept whole, team or not: free-agent discovery needs the
+    whole K/DEF universe rather than a snapshot. Defenders are kept only with an NFL team -- a
+    teamless one cannot score, and there are thousands of them. Without defenders at all an IDP
+    league priced every DL/LB/DB slot as empty.
+
+    'p' is the FANTASY position (DB for a cornerback), which is what a slot accepts. 'fp' is
+    present only for a player eligible at more than one (an edge rusher listed DL/LB).
+    'n' (display name) is here because the live play feed has to say WHO scored, and a play
+    carries only Sleeper's player_id.
+    """
+    index = {}
+    for pid, p in players.items():
+        raw = p.get('position')
+        fantasy = [IDP_ALIASES.get(x, x) for x in (p.get('fantasy_positions') or [])]
+        primary = IDP_ALIASES.get(raw, raw)
+        if primary in OFFENCE_POSITIONS:
+            pass
+        elif (primary in IDP_POSITIONS or IDP_POSITIONS & set(fantasy)) and p.get('team'):
+            pass
+        else:
+            continue
+        eligible = list(dict.fromkeys(x for x in fantasy if x in OFFENCE_POSITIONS | IDP_POSITIONS))
+        # A long snapper Sleeper also lists at LB plays LB in fantasy, not LS.
+        if primary not in OFFENCE_POSITIONS | IDP_POSITIONS:
+            primary = eligible[0]
+        row = {'p': primary, 't': p.get('team'), 'n': _display_name(p)}
+        if len(eligible) > 1:
+            row['fp'] = eligible
+        index[pid] = row
+    return index
+
+
+def write_slim_index(final_data):
+    # Read back out of final_data rather than from a separate variable, so the index provably
+    # describes the same players that were just written. (An earlier version said
+    # `players.items()`, which is only a parameter name inside process_data -- it raised
+    # NameError on every run and broke the daily job for three days.)
+    index = slim_index(final_data['players'])
+    index_file = os.path.join(DATA_DIR, 'player_index.json')
+    print(f"Saving slim index ({len(index)} players) to {index_file}...")
+    with open(index_file, 'w') as f:
+        json.dump(index, f, sort_keys=True, separators=(',', ':'))
+
+
 if __name__ == "__main__":
+    import sys
     if not os.path.exists(DATA_DIR):
         os.makedirs(DATA_DIR)
+
+    # Rebuild only the slim index from the database already on disk, without refetching.
+    if '--index-only' in sys.argv:
+        with open(OUTPUT_FILE) as f:
+            write_slim_index(json.load(f))
+        sys.exit(0)
 
     raw_players = fetch_json(SLEEPER_PLAYERS_URL, "Players")
     raw_stats = fetch_json(SLEEPER_STATS_URL, f"{STATS_SEASON} Stats")
@@ -111,43 +184,7 @@ if __name__ == "__main__":
         with open(OUTPUT_FILE, 'w') as f:
             json.dump(final_data, f, indent=2, sort_keys=True)
         
-        # Slim index for server-side use. The full file is ~22MB, which is fine in
-        # a client bundle that already ships it but not something to parse in the
-        # Next server process on a 1.9GB box.
-        #
-        # Scoped to fantasy positions only: 4,265 players / ~114KB instead of
-        # 12,226 / ~326KB. Everything else (OL, DL, LB, DB, practice-squad bodies)
-        # can never occupy a starting slot in these leagues, so it is dead weight.
-        #
-        # Not scoped tighter than that on purpose. Pricing only ever touches about
-        # 365 players — the ~160 rostered across a league plus K/DEF for streaming —
-        # but which ones changes with every trade and waiver claim, and free-agent
-        # discovery needs the whole K/DEF universe rather than a snapshot. Position
-        # and team are all pricing needs.
-        FANTASY_POSITIONS = {'QB', 'RB', 'WR', 'TE', 'K', 'DEF'}
-        # Read back out of final_data rather than from a separate variable, so the
-        # index provably describes the same players that were just written above.
-        # (This line previously said `players.items()`, which is only a parameter name
-        # inside process_data and does not exist here -- it raised NameError on every
-        # run and broke the daily job for three days.)
-        # 'n' (display name) is included because the live play feed has to say WHO
-        # scored, and a play carries only Sleeper's player_id. Without a name here the
-        # server would have to parse the 22MB file to caption a play. Team defences
-        # carry no full_name, hence the first/last fallback.
-        def _display_name(p):
-            return p.get('full_name') or ' '.join(
-                x for x in (p.get('first_name'), p.get('last_name')) if x
-            ) or None
-
-        index = {
-            pid: {'p': p.get('position'), 't': p.get('team'), 'n': _display_name(p)}
-            for pid, p in final_data['players'].items()
-            if p.get('position') in FANTASY_POSITIONS
-        }
-        index_file = os.path.join(DATA_DIR, 'player_index.json')
-        print(f"Saving slim index ({len(index)} players) to {index_file}...")
-        with open(index_file, 'w') as f:
-            json.dump(index, f, sort_keys=True, separators=(',', ':'))
+        write_slim_index(final_data)
 
         print("Done!")
     else:

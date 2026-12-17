@@ -45,7 +45,8 @@ const QUARTERS = 4;
 const MINUTES_PER_QUARTER = 15;
 const REGULATION_MINUTES = 60;
 
-type IndexRow = { p: string | null; t: string | null };
+/** `p` is the fantasy position (DB, not CB); `fp` lists them all for a multi-position player. */
+type IndexRow = { p: string | null; t: string | null; fp?: string[] };
 const PLAYER_INDEX = playerIndex as unknown as Record<string, IndexRow>;
 
 type GameInfo = { id: string; state: 'pre' | 'in' | 'post'; remainingMinutes: number };
@@ -177,7 +178,13 @@ async function loadGames(
   return { byTeam };
 }
 
-type SleeperRosterLite = { roster_id: number; owner_id: string | null; players: string[] | null };
+type SleeperRosterLite = {
+  roster_id: number;
+  owner_id: string | null;
+  players: string[] | null;
+  reserve?: string[] | null;
+  taxi?: string[] | null;
+};
 type SleeperMatchupLite = {
   roster_id: number;
   matchup_id: number | null;
@@ -205,6 +212,7 @@ export async function priceLeagueWeek(
     season: string;
     scoring_settings?: Record<string, number>;
     roster_positions?: string[];
+    settings?: { best_ball?: number | null };
   }>(`${SLEEPER_BASE}/league/${leagueId}`);
   if (!league?.scoring_settings || !league.roster_positions) return [];
 
@@ -268,6 +276,7 @@ export async function priceLeagueWeek(
       {
         playerId,
         position: row?.p ?? null,
+        ...(row?.fp ? { positions: row.fp } : {}),
         actualPoints,
         projectedPoints: calculateProjectedPoints(rawProjection, scoring),
         gameState: game ? game.state : 'unknown',
@@ -280,10 +289,15 @@ export async function priceLeagueWeek(
   // Every unrostered player with a projection, for a slot the roster cannot cover or
   // covers far worse than waivers can. bestAvailableLineup decides which; it needs the
   // whole board to compare against, not just the traditionally streamed positions.
+  // Best ball: Sleeper picks each lineup from the roster, so no waiver pool and no IR players.
+  const bestBall = league.settings?.best_ball === 1;
+  const reserveByRoster = new Map(
+    rosters.map(r => [r.roster_id, new Set([...(r.reserve ?? []), ...(r.taxi ?? [])])]),
+  );
   const rostered = new Set<string>();
   for (const r of rosters) for (const p of r.players ?? []) rostered.add(p);
   const freeAgents: LineupCandidate[] = [];
-  for (const [playerId] of Object.entries(PLAYER_INDEX)) {
+  for (const [playerId] of bestBall ? [] : Object.entries(PLAYER_INDEX)) {
     if (rostered.has(playerId)) continue;
     if (!projections[playerId]) continue;
     const c = candidate(playerId, 0);
@@ -309,10 +323,13 @@ export async function priceLeagueWeek(
       !pid || pid === '0' ? null : candidate(pid, starterPoints[i] ?? 0),
     );
     const startingSet = new Set(starterIds.filter(p => p && p !== '0'));
+    const reserve = bestBall ? reserveByRoster.get(m.roster_id) : undefined;
     const bench = (m.players ?? [])
-      .filter(pid => pid && pid !== '0' && !startingSet.has(pid))
+      .filter(pid => pid && pid !== '0' && !startingSet.has(pid) && !reserve?.has(pid))
       .map(pid => candidate(pid, playersPoints[pid] ?? 0));
-    const best = bestAvailableLineup(rosterPositions, current, bench, freeAgents, streamersByPosition);
+    const best = bestAvailableLineup(
+      rosterPositions, current, bench, freeAgents, streamersByPosition, { bestBall },
+    );
     const starters: StarterInput[] = best.starters.map(c => ({
       playerId: c.playerId,
       position: c.position,

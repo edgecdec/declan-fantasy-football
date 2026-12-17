@@ -1,4 +1,10 @@
-import { BENCH_SLOTS, SLOT_ELIGIBILITY, SLOT_PRIORITY } from '@/services/stats/lineupSlots';
+import {
+  BENCH_SLOTS,
+  SLOT_ELIGIBILITY,
+  SLOT_PRIORITY,
+  slotAccepts,
+  solveOptimalLineup,
+} from '@/services/stats/lineupSlots';
 
 /**
  * Assumes each manager will field their best available lineup in the slots that
@@ -64,7 +70,13 @@ const STREAM_POOL_SIZE = 5;
 
 export type LineupCandidate = {
   playerId: string;
+  /** Fantasy position (DB, not CB): what the outcome model and the reader see. */
   position: string | null;
+  /**
+   * Every fantasy position the player may be slotted at, when that is more than `position` — an
+   * edge rusher Sleeper lists as DL/LB fills either. Absent means just `position`.
+   */
+  positions?: string[];
   projectedPoints: number;
   actualPoints: number;
   /**
@@ -126,10 +138,48 @@ export type BestLineupResult = {
   unfilledSlots: string[];
 };
 
-function eligible(slot: string, position: string | null): boolean {
-  const allowed = SLOT_ELIGIBILITY[slot];
-  if (!allowed) return false;
-  return position !== null && allowed.includes(position);
+function eligible(slot: string, candidate: LineupCandidate): boolean {
+  return slotAccepts(slot, candidate.positions ?? [candidate.position]);
+}
+
+/** What a player is worth to the lineup by the final whistle: banked plus the unplayed share. */
+function expectedFinal(c: LineupCandidate): number {
+  if (c.gameState === 'post') return c.actualPoints;
+  if (c.gameState === 'unknown') return c.actualPoints;
+  const projected = c.moments?.mean ?? c.projectedPoints;
+  if (c.gameState === 'pre') return projected + (c.meanAdjustment ?? 0);
+  const unplayed = Math.min(1, Math.max(0, c.remainingMinutes / 60));
+  return c.actualPoints + Math.max(0, projected) * unplayed + (c.meanAdjustment ?? 0);
+}
+
+/**
+ * The lineup a BEST-BALL league will score: Sleeper picks it, after the fact, from the whole roster.
+ *
+ * Nothing locks and nobody swaps, so none of the managed-league machinery applies — no bench
+ * promotions, no waiver streams, no "the manager will notice" thresholds. Assuming a pickup in a
+ * best-ball league would be pricing a decision the format takes away. What is left is one
+ * question per roster: which players end up in the optimal lineup? Before the games that is the
+ * optimal lineup by projection; as they finish, by points banked plus what is still to come,
+ * converging on exactly the lineup Sleeper scores.
+ *
+ * Exact rather than greedy (see `solveOptimalLineup`), because best-ball rosters are where flexes
+ * pile up: on a 300-player roster with eight overlapping flex types, the greedy fill was up to 15
+ * points short of Sleeper's own total.
+ */
+export function bestBallLineup(
+  rosterPositions: string[],
+  roster: LineupCandidate[],
+): BestLineupResult {
+  const slots = rosterPositions.filter(s => !BENCH_SLOTS.has(s));
+  const seated = solveOptimalLineup(slots, roster, expectedFinal, c => c.positions ?? [c.position]);
+  const starters = seated.filter((c): c is LineupCandidate => c !== null);
+  return {
+    starters,
+    promoted: [],
+    streamed: [],
+    demoted: [],
+    unfilledSlots: slots.filter((_, i) => seated[i] === null),
+  };
 }
 
 /**
@@ -161,7 +211,13 @@ export function bestAvailableLineup(
    * demand before it can price — see `resolveStreamDemand`.
    */
   streamersByPosition: Map<string, number> = new Map(),
+  /** Sleeper picks a best-ball lineup itself, from the whole roster — see `bestBallLineup`. */
+  options: { bestBall?: boolean } = {},
 ): BestLineupResult {
+  if (options.bestBall) {
+    const roster = [...currentStarters.filter((c): c is LineupCandidate => c !== null), ...bench];
+    return bestBallLineup(rosterPositions, roster);
+  }
   const startingSlots = rosterPositions.filter(s => !BENCH_SLOTS.has(s));
 
   const locked: LineupCandidate[] = [];
@@ -216,10 +272,10 @@ export function bestAvailableLineup(
   const takenLocally = new Map<string, number>();
 
   for (const slot of orderedOpen) {
-    const fromRoster = rosteredPool.find(p => !used.has(p.playerId) && eligible(slot, p.position));
+    const fromRoster = rosteredPool.find(p => !used.has(p.playerId) && eligible(slot, p));
 
     const slotPositions = SLOT_ELIGIBILITY[slot] ?? [];
-    const eligibleAgents = agentPool.filter(p => eligible(slot, p.position));
+    const eligibleAgents = agentPool.filter(p => eligible(slot, p));
     /*
      * One extra option per rival competing for this position, so the tier thins out as
      * demand rises but stays identical for everyone in it. A multi-position slot takes
