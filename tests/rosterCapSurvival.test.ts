@@ -1,0 +1,235 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rosterCapFixture, type RosterCapFixture } from './fixtures/rosterCapTest';
+import { buildSurvival, loadSurvival } from '@/services/week/survival';
+import { loadLuck, NO_WINS_MESSAGE } from '@/lib/betting/luckData';
+import { renderSurvival, type SurvivalMatchup } from '../bot/src/matchupView';
+import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
+import type { StarterInput } from '@/services/betting/liveOdds';
+
+/**
+ * The guillotine half of the roster-cap fixture: a league with no head-to-head opponent.
+ *
+ * Every view that needs an opponent has to say so instead of inventing one. /luck used to report
+ * expected wins against zero actual wins (every roster "unlucky" by its whole expected total), and
+ * /matchup said only "no head-to-head opponent". These pin the replacements: a clear refusal for
+ * luck, and the distance to the chop for the matchup.
+ *
+ * Sleeper is stubbed with the fixture, so nothing here touches the network.
+ */
+
+const LEAGUE = '1433043624907522048';
+const SEASON = '2026';
+
+/** Serves the fixture at Sleeper's public URLs. Anything else is a 404, as Sleeper would answer. */
+function serveFixture(fx: RosterCapFixture): () => void {
+  const original = globalThis.fetch;
+  const routes = new Map<string, unknown>([
+    [`/league/${LEAGUE}`, fx.league],
+    [`/league/${LEAGUE}/rosters`, fx.rosters],
+    [`/league/${LEAGUE}/users`, fx.users],
+    ['/state/nfl', (fx as unknown as { nflState: unknown }).nflState],
+  ]);
+  for (const [week, rows] of Object.entries(fx.matchups)) routes.set(`/league/${LEAGUE}/matchups/${week}`, rows);
+  for (const [week, rows] of Object.entries(fx.projections)) routes.set(`/projections/nfl/regular/${SEASON}/${week}`, rows);
+  for (const [week, rows] of Object.entries(fx.stats)) routes.set(`/stats/nfl/regular/${SEASON}/${week}`, rows);
+
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    const path = url.pathname.replace(/^\/v1/, '');
+    const body = routes.get(path);
+    if (body === undefined) {
+      return { ok: false, status: 404, json: async () => null } as unknown as Response;
+    }
+    return { ok: true, status: 200, json: async () => structuredClone(body) } as unknown as Response;
+  }) as typeof globalThis.fetch;
+  return () => { globalThis.fetch = original; };
+}
+
+/**
+ * Every NFL team in one game that has not kicked off. Built from the fixture's own teams, so no
+ * player can fall through to "unknown" and price as zero because a team code was missing.
+ */
+function allPreGames(fx: RosterCapFixture): NflGamesResponse {
+  const teams = new Set<string>(['WSH', 'LV']);
+  for (const row of Object.values(fx.players)) if (row.t) teams.add(row.t);
+  const list = [...teams];
+  return {
+    ok: true,
+    week: 15,
+    games: [{
+      id: 'g', name: 'all', state: 'pre', detail: '', period: 0, clock: '15:00', remainingMinutes: 60, teams: list,
+    }],
+    teamToGame: Object.fromEntries(list.map(t => [t, 'g'])),
+    fetchedAt: new Date(0).toISOString(),
+  };
+}
+
+const alive = (fx: RosterCapFixture, week: string) =>
+  fx.matchups[week].filter(m => m.starters.some(p => p && p !== '0')).map(m => m.roster_id).sort();
+
+test('/luck refuses a guillotine league instead of reporting luck against zero wins', async () => {
+  const fx = rosterCapFixture();
+  const restore = serveFixture(fx);
+  try {
+    const res = await loadLuck(LEAGUE);
+    assert.equal(res.status, 422);
+    assert.deepEqual(res.body, { ok: false, error: NO_WINS_MESSAGE });
+  } finally {
+    restore();
+  }
+});
+
+test('/matchup in a guillotine week: the margin to the chop, for a live roster', async () => {
+  const fx = rosterCapFixture();
+  const restore = serveFixture(fx);
+  try {
+    const liveIds = alive(fx, '15');
+    assert.equal(liveIds.length, 2, 'the fixture has two rosters alive in week 15');
+    const mine = liveIds[0];
+
+    const s = await loadSurvival(LEAGUE, 15, mine, allPreGames(fx));
+    assert.ok(s, 'a guillotine week has a survival picture');
+    assert.equal(s.alive, 2);
+    assert.deepEqual(s.field.map(r => r.rosterId).sort(), liveIds, 'eliminated rosters are not in the field');
+    assert.equal(s.me?.rosterId, mine);
+    assert.equal(s.eliminatedWeek, null);
+    assert.equal(s.final, false, 'nothing has kicked off');
+
+    // The cut line is the other live roster, and the margin is the difference of projections.
+    assert.ok(s.cutLine && s.cutLine.rosterId !== mine);
+    assert.ok(s.safeMargin !== null);
+    assert.ok(Math.abs(s.safeMargin - (s.me!.projected - s.cutLine.projected)) < 1e-9);
+
+    // Somebody goes: the chances sum to one, and the field is ordered most-at-risk first.
+    const total = s.field.reduce((sum, r) => sum + r.outProbability, 0);
+    assert.ok(Math.abs(total - 1) < 1e-6, `out chances sum to ${total}`);
+    for (let i = 1; i < s.field.length; i++) {
+      assert.ok(s.field[i - 1].outProbability >= s.field[i].outProbability);
+    }
+
+    // A 280-starter best-ball lineup projects to a real total, not zero and not a blow-up.
+    for (const r of s.field) {
+      assert.ok(Number.isFinite(r.projected) && r.projected > 500, `roster ${r.rosterId} projects ${r.projected}`);
+      assert.equal(r.banked, 0, 'no points before kickoff');
+      assert.ok(r.playersRemaining >= 200, `roster ${r.rosterId} has ${r.playersRemaining} to play`);
+    }
+
+    // The trailing roster is the favourite to be chopped.
+    const lower = s.field.reduce((lo, r) => (r.projected < lo.projected ? r : lo));
+    assert.equal(s.field[0].rosterId, lower.rosterId);
+  } finally {
+    restore();
+  }
+});
+
+test('/matchup in a guillotine week: an eliminated roster is told when, and still sees the field', async () => {
+  const fx = rosterCapFixture();
+  const restore = serveFixture(fx);
+  try {
+    const out = fx.rosters.find(r => r.settings.eliminated);
+    assert.ok(out, 'the fixture has an eliminated roster');
+    const s = await loadSurvival(LEAGUE, 15, out.roster_id, allPreGames(fx));
+    assert.ok(s);
+    assert.equal(s.me, null);
+    assert.equal(s.eliminatedWeek, out.settings.eliminated);
+    assert.equal(s.safeMargin, null);
+    assert.equal(s.field.length, 2);
+  } finally {
+    restore();
+  }
+});
+
+test('a head-to-head league has no survival picture, so /matchup prices it as a matchup', async () => {
+  const fx = structuredClone(rosterCapFixture());
+  // Pair the rosters up: the same league, played head to head.
+  for (const rows of Object.values(fx.matchups)) for (const m of rows) m.matchup_id = Math.ceil(m.roster_id / 2);
+  const restore = serveFixture(fx);
+  try {
+    assert.equal(await loadSurvival(LEAGUE, 15, 1, allPreGames(fx)), null);
+  } finally {
+    restore();
+  }
+});
+
+/** A starter with a known distribution: a projection still to play, or points already in. */
+const starter = (projected: number, actual = 0, gameState: 'pre' | 'post' = 'pre'): StarterInput => ({
+  playerId: `p${projected}-${actual}`,
+  position: 'WR',
+  projectedPoints: projected,
+  actualPoints: actual,
+  gameState,
+  remainingMinutes: gameState === 'pre' ? 60 : 0,
+});
+
+test('buildSurvival: behind the cut line reads as a negative margin and the higher risk', () => {
+  const s = buildSurvival({
+    myRosterId: 1,
+    rosters: [
+      { rosterId: 1, name: 'Me', starters: [starter(80), starter(10)] },
+      { rosterId: 2, name: 'Other', starters: [starter(100), starter(20)] },
+      { rosterId: 3, name: 'Third', starters: [starter(150)] },
+    ],
+  });
+  assert.equal(s.cutLine?.rosterId, 2, 'the cut line is the lowest of the OTHER rosters');
+  assert.ok(s.safeMargin !== null && s.safeMargin < 0);
+  assert.equal(s.field[0].rosterId, 1, 'I am the most likely to go');
+  assert.ok(s.me!.outProbability > 0.5);
+});
+
+test('buildSurvival: once every game is final it is decided on banked points', () => {
+  const s = buildSurvival({
+    myRosterId: 2,
+    rosters: [
+      { rosterId: 1, name: 'Low', starters: [starter(0, 90, 'post')] },
+      { rosterId: 2, name: 'Me', starters: [starter(0, 120, 'post')] },
+    ],
+  });
+  assert.equal(s.final, true);
+  assert.equal(s.bankedMargin, 30);
+  assert.equal(s.me?.outProbability, 0);
+});
+
+test('the /matchup survival embed: margin, risk, the whole field, and Discord limits', () => {
+  const field = Array.from({ length: 18 }, (_, i) => ({
+    rosterId: i + 1,
+    name: `Manager ${String.fromCharCode(65 + i)} with a long team name`,
+    isMe: i === 3,
+    banked: 40 + i,
+    projected: 100 + i * 3,
+    playersRemaining: 9,
+    outProbability: i === 0 ? 0.6 : 0.4 / 17,
+  }));
+  const m: SurvivalMatchup = {
+    league: { leagueId: LEAGUE, name: 'Test guillotine', season: SEASON },
+    week: 15,
+    rosterId: 4,
+    displayName: 'Manager D',
+    headToHead: false,
+    survival: {
+      alive: 18,
+      me: field[3],
+      eliminatedWeek: null,
+      cutLine: field[0],
+      safeMargin: field[3].projected - field[0].projected,
+      bankedMargin: field[3].banked - field[0].banked,
+      final: false,
+      field,
+    },
+  };
+  const embed = renderSurvival(m);
+  const text = embed.description ?? '';
+  assert.match(text, /Safe by \*\*\+9\.0\*\*/);
+  assert.match(text, /chance of the chop/);
+  // Every live roster is listed: the reader is watching the one at the bottom.
+  for (let i = 1; i <= 18; i++) assert.ok(text.includes(`${i}.`), `row ${i} is listed`);
+  assert.ok(text.length < 4096, `description is ${text.length} chars`);
+  assert.ok((embed.title ?? '').length <= 256);
+  // A code-block table: every row is the same width, so the columns line up.
+  const rows = text.split('```')[1].split('\n').filter(r => r.length > 0);
+  assert.equal(new Set(rows.map(r => r.length)).size, 1, 'rows are padded to one width');
+
+  const out = renderSurvival({ ...m, survival: { ...m.survival, me: null, eliminatedWeek: 9, safeMargin: null, bankedMargin: null } });
+  assert.match(out.description ?? '', /was chopped in week 9/);
+  assert.doesNotMatch(out.description ?? '', /Safe by|Below the cut/);
+});

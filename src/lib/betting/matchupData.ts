@@ -1,6 +1,7 @@
 import { findAccountByDiscordId } from '@/lib/betting/accounts';
 import { buildMatchupMarkets, type MarketSide } from '@/services/betting/matchupMarkets';
 import { statusFor } from '@/services/week/weeklyOutlook';
+import { loadSurvival } from '@/services/week/survival';
 import { SleeperService } from '@/services/sleeper/sleeperService';
 import {
   GET as nflGames,
@@ -60,25 +61,28 @@ export async function loadMatchup(params: URLSearchParams): Promise<MatchupLoad>
     .catch(() => null)) as NflGamesResponse | null;
   if (!games?.ok) return { status: 502, body: { ok: false, error: 'NFL scoreboard unavailable.' } };
 
+  const base = { ok: true, league: { leagueId, name: league.name, season: league.season }, week, rosterId };
+  const owner = rosters.find(r => r.roster_id === rosterId)?.owner_id;
+  const ownName = users.find(u => u.user_id === owner)?.display_name ?? `Roster ${rosterId}`;
+
+  /*
+   * Guillotine, chopped and survivor give every roster its own matchup, so there is no opponent.
+   * What there is instead is the chop: how far this roster is from the lowest score, and its chance
+   * of being it. Priced before the head-to-head markets, which would build a waiver pool and price
+   * every side only to find nothing to pair.
+   */
+  const survival = await loadSurvival(leagueId, week, rosterId, games).catch(() => null);
+  if (survival) {
+    return { status: 200, body: { ...base, displayName: ownName, headToHead: false, survival } };
+  }
+
   const priced = await buildMatchupMarkets(leagueId, week, games);
   const market = priced?.markets.find(m => m.a.rosterId === rosterId || m.b.rosterId === rosterId);
 
-  const base = { ok: true, league: { leagueId, name: league.name, season: league.season }, week, rosterId };
-
   if (!market) {
-    /*
-     * Guillotine, chopped and survivor give every roster its own matchup, so there is no opponent.
-     * Said plainly rather than 404'd: the player IS in the league, and "not found" would be a lie.
-     */
-    const owner = rosters.find(r => r.roster_id === rosterId)?.owner_id;
-    return {
-      status: 200,
-      body: {
-        ...base,
-        displayName: users.find(u => u.user_id === owner)?.display_name ?? `Roster ${rosterId}`,
-        headToHead: false,
-      },
-    };
+    // No pairing and no survival picture either (a bye week, or a league Sleeper cannot price).
+    // Said plainly rather than 404'd: the player IS in the league, and "not found" would be a lie.
+    return { status: 200, body: { ...base, displayName: ownName, headToHead: false } };
   }
 
   const iAmA = market.a.rosterId === rosterId;

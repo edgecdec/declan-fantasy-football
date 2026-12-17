@@ -1,6 +1,7 @@
 import { SleeperService, SleeperLeague, SleeperRoster } from '@/services/sleeper/sleeperService';
 import { CacheService } from '@/services/common/cacheService';
 import { completedWeekCount, getNflStateOrFallback } from '@/services/common/seasonService';
+import { hasNoHeadToHead } from '@/services/week/leagueFormat';
 
 export type TeamStats = {
   rosterId: number;
@@ -26,6 +27,13 @@ export type LeagueAnalysisResult = {
    * twelve it is a real story.
    */
   weeksCounted: number;
+  /**
+   * True when no counted week paired any roster with an opponent: a guillotine, chopped or survivor
+   * league. Nobody there has wins, so "luck" (actual minus expected wins) is defined against a zero
+   * every team shares, and reads as everyone being equally unlucky. Callers should say the format
+   * has no wins rather than show that. Absent on results cached before it existed.
+   */
+  noHeadToHead?: boolean;
 };
 
 export async function analyzeLeague(league: SleeperLeague, userId?: string): Promise<LeagueAnalysisResult> {
@@ -70,6 +78,8 @@ export async function analyzeLeague(league: SleeperLeague, userId?: string): Pro
   // 3. Determine Schedule
   const weeks = await countableWeeks(league);
   const useMedian = league.settings.league_average_match === 1;
+  let pairedWeeks = 0;
+  let unpairedWeeks = 0;
 
   // 4. Calculate Total Opportunities (Initialize to 0, will increment based on valid weeks)
   // rosterMap.forEach(t => t.totalOpportunities = 0); // Already set in step 2
@@ -104,6 +114,9 @@ export async function analyzeLeague(league: SleeperLeague, userId?: string): Pro
            */
           const weekTotal = validMatchups.reduce((sum, m) => sum + m.points, 0);
           if (weekTotal <= 0) return;
+
+          if (hasNoHeadToHead(validMatchups.map(m => m.matchup_id))) unpairedWeeks++;
+          else pairedWeeks++;
 
           // Increment opportunities for all teams since this was a valid week
           const weekOpps = useMedian ? 2 : 1;
@@ -149,10 +162,11 @@ export async function analyzeLeague(league: SleeperLeague, userId?: string): Pro
     ? Math.round((standings[0].totalOpportunities || 0) / weekOppsPerWeek)
     : 0;
 
-  const result = {
+  const result: LeagueAnalysisResult = {
     standings,
     userStats: validUserStats,
     weeksCounted,
+    noHeadToHead: unpairedWeeks > 0 && pairedWeeks === 0,
   };
 
   // Cache results: Long-lived for complete leagues, short-lived for active ones

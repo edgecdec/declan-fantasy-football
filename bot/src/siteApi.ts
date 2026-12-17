@@ -1,4 +1,5 @@
 import type { BotMarket, BotMarketsResponse } from '@/lib/betting/botMarkets';
+import type { Survival } from '@/services/week/survivalTypes';
 import type { LuckSort, LuckTeam } from '@/lib/betting/luckSort';
 import type { ScheduleSwapResponse } from '@/lib/betting/scheduleSwap';
 import type { ChopResponse } from '@/lib/betting/chopTypes';
@@ -287,7 +288,11 @@ export type MatchupResponse = {
   rosterId: number;
   displayName: string;
 } & (
-  | { headToHead: false }
+  | {
+      headToHead: false;
+      /** Guillotine / chopped: the distance to the chop instead of an opponent. */
+      survival?: Survival;
+    }
   | {
       headToHead: true;
       winProbability: number;

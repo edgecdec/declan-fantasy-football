@@ -76,6 +76,8 @@ import {
   renderMatchupDetail,
   matchupImageEmbed,
   renderMatchupSummary,
+  renderSurvival,
+  type SurvivalMatchup,
   type MatchupView,
 } from './matchupView';
 
@@ -1099,7 +1101,8 @@ async function handleLuck(i: ChatInputCommandInteraction): Promise<void> {
 
   const res = await fetchLuck(leagueId);
   if (!res.ok) {
-    await i.editReply(`Could not analyse that league: ${res.error}`);
+    // 422 is the site saying the question does not apply (a guillotine has no wins), not a failure.
+    await i.editReply(res.status === 422 ? res.error : `Could not analyse that league: ${res.error}`);
     return;
   }
   const { teams, weeksCounted, league } = res.data;
@@ -1744,7 +1747,7 @@ async function handleMatchup(i: ChatInputCommandInteraction): Promise<void> {
     leagueIds = resolved.map(l => l.leagueId);
   }
 
-  const found: Extract<MatchupResponse, { headToHead: true }>[] = [];
+  const found: (Extract<MatchupResponse, { headToHead: true }> | SurvivalMatchup)[] = [];
   const noOpponent: string[] = [];
   let lastError: string | null = null;
   for (const leagueId of leagueIds) {
@@ -1756,6 +1759,8 @@ async function handleMatchup(i: ChatInputCommandInteraction): Promise<void> {
       continue;
     }
     if (res.data.headToHead) found.push(res.data);
+    // Guillotine / chopped: no opponent, so the distance to the chop stands in for the matchup.
+    else if (res.data.survival) found.push({ ...res.data, survival: res.data.survival });
     else noOpponent.push(res.data.league.name);
   }
 
@@ -1773,11 +1778,21 @@ async function handleMatchup(i: ChatInputCommandInteraction): Promise<void> {
     return;
   }
 
+  const message = (m: (typeof found)[number]) =>
+    m.headToHead ? matchupMessage(m, 'sum') : Promise.resolve(survivalMessage(m));
   const [first, ...rest] = found;
-  await i.editReply(await matchupMessage(first, 'sum'));
+  await i.editReply(await message(first));
   for (const m of rest) {
-    await i.followUp(await matchupMessage(m, 'sum')).catch(err => console.error('[bot] matchup followUp failed', err));
+    await i.followUp(await message(m)).catch(err => console.error('[bot] matchup followUp failed', err));
   }
+}
+
+/**
+ * A guillotine week as a text embed. No buttons: the per-slot views compare two lineups, and here
+ * there is only one.
+ */
+function survivalMessage(m: SurvivalMatchup): MatchupMessage {
+  return { embeds: [renderSurvival(m)], components: [], files: [], attachments: [], allowedMentions: { parse: [] } };
 }
 
 type MatchupMessage = {

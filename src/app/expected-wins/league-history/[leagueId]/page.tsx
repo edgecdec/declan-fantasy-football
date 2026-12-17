@@ -9,7 +9,8 @@ import {
   FormControlLabel,
   Switch,
   Paper,
-  Button
+  Button,
+  Alert,
 } from '@mui/material';
 import {
   LineChart,
@@ -98,6 +99,8 @@ export default function LeagueHistoryPage() {
   const [mode, setMode] = React.useState<'expected' | 'actual'>('expected');
   const [status, setStatus] = React.useState('');
   const [averages, setAverages] = React.useState<Averages[]>([]);
+  /** Seasons left out because nobody had an opponent (guillotine, chopped): no wins, so no luck. */
+  const [noWinsSeasons, setNoWinsSeasons] = React.useState<number[]>([]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -113,6 +116,7 @@ export default function LeagueHistoryPage() {
         const results: RawHistoryPoint[] = [];
         const ownerInfoMap = new Map<string, { name: string, teamName?: string }>(); 
         const ownerStatsMap = new Map<string, { sumExp: number; sumAct: number; sumPF: number; sumPA: number; count: number }>();
+        const skipped: number[] = [];
 
         for (let i = 0; i < total; i++) {
           const league = history[i];
@@ -121,6 +125,12 @@ export default function LeagueHistoryPage() {
           
           try {
             const stats = await analyzeLeague(league);
+            // Every team sits at zero wins in a guillotine, so its "luck" would just restate points.
+            if (stats.noHeadToHead) {
+              skipped.push(season);
+              if (mounted) setProgress(((i + 1) / total) * 100);
+              continue;
+            }
             const point: RawHistoryPoint = { year: season, data: {} };
             
             stats.standings.forEach(team => {
@@ -160,6 +170,7 @@ export default function LeagueHistoryPage() {
         if (mounted) {
           results.sort((a, b) => a.year - b.year);
           setRawData(results);
+          setNoWinsSeasons(skipped.sort((a, b) => a - b));
           
           const uniqueOwners = Array.from(ownerInfoMap.entries()).map(([id, info]) => ({ id, ...info }));
           setOwners(uniqueOwners);
@@ -239,8 +250,18 @@ export default function LeagueHistoryPage() {
             <Typography align="center" gutterBottom>{status} ({Math.round(progress)}%)</Typography>
             <LinearProgress variant="determinate" value={progress} />
           </Box>
+        ) : rawData.length === 0 && noWinsSeasons.length > 0 ? (
+          <Alert severity="info">
+            This league has no head-to-head games (guillotine or chopped), so nobody has wins and there is no
+            luck to measure. Its weekly survival odds are on the This Week page.
+          </Alert>
         ) : (
           <Box>
+            {noWinsSeasons.length > 0 && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                Left out: {noWinsSeasons.join(', ')}, when the league had no head-to-head games.
+              </Alert>
+            )}
             <Box sx={{ mb: 2, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 2 }}>
                 <FormControlLabel
                 control={<Switch checked={mode === 'expected'} onChange={() => setMode(m => m === 'expected' ? 'actual' : 'expected')} />}

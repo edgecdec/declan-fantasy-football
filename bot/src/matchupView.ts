@@ -1,6 +1,7 @@
 import type { APIEmbed } from 'discord.js';
 import { meter, pad, padLeft, percent } from './format';
 import type { MatchupResponse, MatchupSlot } from './siteApi';
+import type { Survival } from '@/services/week/survivalTypes';
 
 /**
  * /matchup as Discord messages: a scoreboard, and on demand the slot-by-slot comparison the This
@@ -14,6 +15,9 @@ import type { MatchupResponse, MatchupSlot } from './siteApi';
 export type MatchupView = 'sum' | 'slot' | 'edge';
 
 type HeadToHead = Extract<MatchupResponse, { headToHead: true }>;
+
+/** A guillotine / chopped week: no opponent, so the response carries the distance to the chop. */
+export type SurvivalMatchup = Extract<MatchupResponse, { headToHead: false }> & { survival: Survival };
 
 const STATUS_LABEL: Record<HeadToHead['status'], string> = {
   live: '🟢 Live',
@@ -194,4 +198,77 @@ export function parseMatchupButtonId(
   const w = Number(week);
   if (!Number.isInteger(rosterId) || !Number.isInteger(w)) return null;
   return { leagueId, rosterId, week: w, view };
+}
+
+/**
+ * A chance shown to a whole percent, except at the ends, where "0%" and "100%" would claim a
+ * certainty the model does not have.
+ */
+function risk(p: number): string {
+  if (p > 0 && p < 0.005) return '<1%';
+  if (p < 1 && p > 0.995) return '>99%';
+  return percent(p);
+}
+
+/**
+ * /matchup in a guillotine or chopped league, where there is no opponent.
+ *
+ * The question a manager there has is "am I the lowest score this week?", so the headline is the
+ * SAFE MARGIN: my projected final against the lowest projected final among everyone else. Then the
+ * chance of being chopped, and the whole live field so the margin can be read in context. Every
+ * live roster is listed, not a top few: the roster most likely to go is the one the reader is
+ * watching, and a Sleeper league tops out at 32 rows, which fits an embed with room to spare.
+ */
+export function renderSurvival(m: SurvivalMatchup): APIEmbed {
+  const s = m.survival;
+  const me = s.me;
+  const lines: string[] = [];
+
+  if (!me) {
+    lines.push(
+      s.eliminatedWeek
+        ? `**${m.displayName}** was chopped in week ${s.eliminatedWeek}.`
+        : `**${m.displayName}** is not alive in this league.`,
+      `${s.alive} roster${s.alive === 1 ? '' : 's'} still alive · lowest score is out`,
+    );
+  } else {
+    const cut = s.cutLine;
+    lines.push(`**${m.displayName}** · lowest score is out · ${s.alive} alive`);
+    lines.push(`# ${pts(me.banked)}`);
+    if (!s.final) lines.push(`proj **${pts(me.projected)}** · ${me.playersRemaining} left to play`);
+    if (cut && s.final && s.bankedMargin != null) {
+      lines.push(
+        s.bankedMargin > 0
+          ? `Survived — **${signed(s.bankedMargin)}** clear of ${cut.name} (${pts(cut.banked)})`
+          : `Chopped — **${pts(-s.bankedMargin)}** short of ${cut.name} (${pts(cut.banked)})`,
+      );
+    } else if (cut && s.safeMargin != null) {
+      lines.push(
+        s.safeMargin >= 0
+          ? `Safe by **${signed(s.safeMargin)}** over the cut line: ${cut.name}, proj ${pts(cut.projected)}`
+          : `Below the cut line by **${pts(-s.safeMargin)}**: ${cut.name}, proj ${pts(cut.projected)}`,
+      );
+    }
+    if (!s.final) lines.push(`\`${meter(1 - me.outProbability)}\` ${risk(me.outProbability)} chance of the chop`);
+  }
+
+  const header = `${pad('', 4)}${pad('Team', 16)}${padLeft('Pts', 8)}${padLeft('Proj', 8)}${padLeft('Out', 6)}`;
+  const rows = s.field.map(
+    (r, i) =>
+      `${pad(`${i + 1}.`, 4)}${pad((r.isMe ? '▶ ' : '') + r.name, 16)}${padLeft(pts(r.banked), 8)}`
+      + `${padLeft(pts(r.projected), 8)}${padLeft(risk(r.outProbability), 6)}`,
+  );
+  lines.push('```', header, ...rows, '```');
+
+  const colour = !me
+    ? COLOUR.losing
+    : s.final
+      ? (s.bankedMargin ?? 0) > 0 ? COLOUR.winning : COLOUR.losing
+      : me.outProbability >= 0.5 ? COLOUR.losing : me.outProbability <= 1 / Math.max(2, s.alive) / 2 ? COLOUR.winning : COLOUR.even;
+
+  return {
+    title: `${m.league.name} — week ${m.week}`,
+    description: lines.join('\n'),
+    color: colour,
+  };
 }
