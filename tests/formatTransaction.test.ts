@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { SleeperTransaction } from '@/services/sleeper/sleeperService';
 import { formatTransaction, type PlayerLookup } from '../bot/src/formatTransaction';
 import { pad } from '../bot/src/format';
+import { rosterCapFixture } from './fixtures/rosterCapTest';
 
 /**
  * Rendering a Sleeper transaction for a channel.
@@ -215,4 +216,13 @@ test('a truncated column never fuses into the next one', () => {
   assert.equal(pad('bob', 6), 'bob   ');
   // And the column is still exactly the width asked for.
   assert.equal(pad('AggressiveIyAvg', 13).length, 13);
+});
+
+test('a chopped 300-player roster is one short message, not 300 names', () => {
+  const fx = rosterCapFixture();
+  const chop = fx.transactions['13'].find(t => t.type === 'chopped') as unknown as SleeperTransaction;
+  assert.ok(chop, 'the fixture has a chop');
+  const msg = formatTransaction(chop, new Map([[4, 'Manager D']]), {}, 'Roster Cap Test');
+  assert.equal(msg.title, '🪓 Chopped · Roster Cap Test');
+  assert.deepEqual(msg.lines, ['**Manager D** has been eliminated.', '300 players released to waivers.']);
 });
