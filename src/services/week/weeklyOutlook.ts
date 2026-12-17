@@ -4,7 +4,9 @@ import {
   MatchupMarket,
   bestLineupsByRoster,
   buildMatchupMarkets,
+  isBestBall,
   playerName,
+  playerPosition,
 } from '@/services/betting/matchupMarkets';
 import {
   REGULATION_MINUTES,
@@ -106,6 +108,11 @@ export type LineupOnlyLeague = {
   leagueName: string;
   /** So a format filter can reach these leagues; they have no matchup row to read it from. */
   format: LeagueFormat;
+  /**
+   * Best ball: `starters` is the whole optimal lineup the projection is for, not the slots Sleeper
+   * has filled so far.
+   */
+  bestBall?: boolean;
   starters: {
     playerId: string;
     position: string | null;
@@ -256,9 +263,6 @@ export type WeeklyOutlook = {
 const PLAYERS = (playerData as unknown as {
   players: Record<string, { team?: string | null; position?: string | null }>;
 }).players;
-
-/** Same table, named for the lookup it serves in the lineup-only path. */
-const POSITIONS = PLAYERS;
 
 /** Sleeper team codes that differ from ESPN's. Same two aliases as the pricing path. */
 const TEAM_ALIASES: Record<string, string> = { WAS: 'WSH', OAK: 'LV' };
@@ -639,6 +643,10 @@ export function buildRootingRows(
     for (const s of lg.starters) {
       const pts = remainingProjection(s);
       if (pts <= 0) continue;
+      // A best-ball lineup is the whole optimal lineup, a few hundred players in a large league,
+      // every one unweighted. A row each would bury the weighted rows under zero-swing ones, so a
+      // best-ball league only counts itself for players who already matter somewhere.
+      if (lg.bestBall && !byPlayer.has(s.playerId)) continue;
       const r = row(s.playerId, s.position ?? null);
       r.forPoints += pts;
       addRef(r.forLeagues, ref);
@@ -729,7 +737,8 @@ async function buildNoOpponentLeague(
         const raw = projections[pid];
         const base: StarterInput = {
           playerId: pid,
-          position: POSITIONS[pid]?.position ?? null,
+          // The fantasy position (DL, not DE), which is what the odds model and the page both key on.
+          position: playerPosition(pid),
           actualPoints: actual,
           projectedPoints: calculateProjectedPoints(raw, scoring),
           gameState: game ? game.state : 'unknown',
@@ -752,7 +761,8 @@ async function buildNoOpponentLeague(
   };
 
   const mine = matchups.find(m => m.roster_id === myRoster.roster_id);
-  // The lineup AS SET, for display: these are the players actually in the slots.
+  // The lineup AS SET: the players actually in the slots. Also what says I have been eliminated
+  // (an eliminated roster is emptied), so it stays the lineup as set even in best ball.
   const myStarters = mine ? startersOf(mine) : [];
 
   /*
@@ -765,12 +775,21 @@ async function buildNoOpponentLeague(
   const pricedStartersOf = (m: (typeof matchups)[number]): StarterInput[] =>
     best?.get(m.roster_id) ?? startersOf(m);
 
-  const lineup: LineupOnlyLeague | null = myStarters.length
+  /*
+   * What the page lists as my lineup. In best ball that is the lineup the projection is for: Sleeper
+   * only fills the slots as games finish, so before kickoff the lineup as set held 4 of 280 starters
+   * beside a projection of the whole optimal lineup.
+   */
+  const bestBall = isBestBall(league) && myStarters.length > 0 && !!best?.get(myRoster.roster_id);
+  const shownStarters = bestBall ? best!.get(myRoster.roster_id)! : myStarters;
+
+  const lineup: LineupOnlyLeague | null = shownStarters.length
     ? {
         leagueId,
         leagueName,
         format: leagueFormat(league),
-        starters: myStarters.map(s => ({
+        ...(bestBall ? { bestBall: true } : {}),
+        starters: shownStarters.map(s => ({
           playerId: s.playerId,
           position: s.position ?? null,
           points: s.actualPoints,

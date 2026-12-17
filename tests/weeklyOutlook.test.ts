@@ -298,3 +298,21 @@ test('every rooting row exposes a team field for the filter to read', () => {
   assert.ok(rows.length > 0);
   for (const r of rows) assert.ok(r.team === null || typeof r.team === 'string');
 });
+
+test('a best-ball lineup adds its league to players who matter elsewhere, and no rows of its own', () => {
+  const d = () => dist(120, 400);
+  const bestBall: LineupOnlyLeague = {
+    leagueId: 'BB', leagueName: 'BB', format: 'chopped', bestBall: true,
+    starters: ['shared', ...Array.from({ length: 250 }, (_, i) => `bb${i}`)].map(pid => ({
+      playerId: pid, position: 'WR', points: 0, projectedPoints: 10, gameState: 'pre', remainingMinutes: 60,
+    })),
+  };
+  const rows = buildRootingRows([league('A', d(), d(), [starter('shared', 12)], [starter('theirs', 12)])], null, [bestBall]);
+  assert.equal(rows.length, 2, 'only the head-to-head players have rows');
+  const shared = rows.find(r => r.playerId === 'shared')!;
+  assert.deepEqual(shared.forLeagues.map(l => l.leagueName).sort(), ['A', 'BB']);
+
+  // The same league managed by hand lists its starters, as before.
+  const managed = { ...bestBall, bestBall: undefined };
+  assert.equal(buildRootingRows([], null, [managed]).length, 251);
+});

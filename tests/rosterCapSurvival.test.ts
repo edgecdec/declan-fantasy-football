@@ -7,6 +7,7 @@ import { renderSurvival, type SurvivalMatchup } from '../bot/src/matchupView';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import type { StarterInput } from '@/services/betting/liveOdds';
 import { buildWeeklyOutlook } from '@/services/week/weeklyOutlook';
+import { bestLineupsByRoster } from '@/services/betting/matchupMarkets';
 
 /**
  * The guillotine half of the roster-cap fixture: a league with no head-to-head opponent.
@@ -201,6 +202,55 @@ for (const [label, week, stateOf] of [
     }
   });
 }
+
+/**
+ * This Week's chopped row in best ball lists the lineup the projection is for.
+ *
+ * Before kickoff Sleeper has filled only a handful of a best-ball lineup's slots, so the lineup as
+ * set showed 4 starters beside a projection of the 271-player optimum.
+ */
+test('This Week, best ball: the listed lineup is the optimal lineup being projected', async () => {
+  const fx = rosterCapFixture();
+  const restore = serveFixture(fx);
+  try {
+    const games = allPreGames(fx);
+    const myRosterId = fx.rosters.find(r => r.owner_id === fx.myUserId)!.roster_id;
+    const asSet = fx.matchups['15'].find(m => m.roster_id === myRosterId)!.starters.filter(p => p !== '0');
+    assert.ok(asSet.length < 10, 'the fixture is the pre-kickoff case: almost nothing is set yet');
+
+    const outlook = await buildWeeklyOutlook(fx.myUserId, SEASON, 15, { games });
+    const shown = outlook.lineupOnly.find(l => l.leagueId === LEAGUE);
+    const best = (await bestLineupsByRoster(LEAGUE, 15, games))!.get(myRosterId)!;
+    assert.ok(shown);
+    assert.deepEqual(shown.starters.map(s => s.playerId), best.map(s => s.playerId));
+    assert.ok(shown.starters.length > 250, `${shown.starters.length} starters listed`);
+    // Defenders are listed under their fantasy position, as the slots name them.
+    const positions = new Set(shown.starters.map(s => s.position));
+    for (const p of ['DL', 'LB', 'DB']) assert.ok(positions.has(p), `${p} is listed`);
+    for (const p of ['CB', 'DE', 'OLB', 'SS']) assert.ok(!positions.has(p), `${p} is not`);
+  } finally {
+    restore();
+  }
+});
+
+test('This Week, best ball: an eliminated roster is still reported as eliminated', async () => {
+  const fx = structuredClone(rosterCapFixture());
+  // Seat me at a roster that was chopped: its lineup is emptied, but best ball must not refill it.
+  const out = fx.rosters.find(r => r.settings.eliminated)!;
+  for (const r of fx.rosters) if (r.owner_id === fx.myUserId) r.owner_id = null;
+  out.owner_id = fx.myUserId;
+  const restore = serveFixture(fx);
+  try {
+    const outlook = await buildWeeklyOutlook(fx.myUserId, SEASON, 15, { games: allPreGames(fx) });
+    const risk = outlook.eliminations.find(e => e.leagueId === LEAGUE);
+    assert.ok(risk);
+    assert.equal(risk.eliminated, true);
+    assert.equal(risk.probability, 0);
+    assert.equal(outlook.lineupOnly.find(l => l.leagueId === LEAGUE), undefined, 'no lineup to list');
+  } finally {
+    restore();
+  }
+});
 
 /** A starter with a known distribution: a projection still to play, or points already in. */
 const starter = (projected: number, actual = 0, gameState: 'pre' | 'post' = 'pre'): StarterInput => ({
