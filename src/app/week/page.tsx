@@ -23,9 +23,12 @@ import { useUser } from '@/context/UserContext';
 import { SleeperService } from '@/services/sleeper/sleeperService';
 import { getNflStateOrFallback } from '@/services/common/seasonService';
 import {
-  EliminationRisk, LeagueWeekOutlook, LineupOnlyLeague, MatchupStatus, RootingLeagueRef, RootingRow,
+  EliminationRisk, IdleLeague, LeagueWeekOutlook, LineupOnlyLeague, MatchupStatus, RootingLeagueRef, RootingRow,
   WeeklyOutlook, buildRootingRows, buildWeeklyOutlook, playerName,
 } from '@/services/week/weeklyOutlook';
+import {
+  WEEK_SECTIONS, WEEK_SECTION_TITLE, WeekSection, stageSection, stageText,
+} from '@/services/week/weekSections';
 import {
   LEAGUE_FORMATS,
   LEAGUE_FORMAT_LABEL,
@@ -247,6 +250,8 @@ function MatchupDetail({ row }: { row: LeagueWeekOutlook }) {
 function presentFormats(data: WeeklyOutlook): LeagueFormat[] {
   const seen = new Set<LeagueFormat>(data.matchups.map(m => leagueFormat(m.league)));
   for (const e of data.eliminations) seen.add(e.format);
+  // Same trap for a league on bye: no matchup, but it is still one of this account's leagues.
+  for (const l of data.idle ?? []) seen.add(l.format);
   return LEAGUE_FORMATS.filter(f => seen.has(f));
 }
 
@@ -506,29 +511,47 @@ type WeekRow = {
   chop: EliminationRisk | null;
   /** My starters, for an elimination league's expanded row. */
   lineup: LineupOnlyLeague | null;
+  /** Which section of the page this game belongs to: a playoff round, regular season, consolation. */
+  section: WeekSection;
+  /** "Semifinal, week 2 of 2, leading by 23.3" — null in the regular season, where it says nothing. */
+  stage: string | null;
 };
 
 function toWeekRows(
   matchups: LeagueWeekOutlook[],
   eliminations: EliminationRisk[],
   lineupOnly: LineupOnlyLeague[] = [],
+  /** Leagues listed under "no game this week"; an eliminated chopped league there gets no row too. */
+  idleIds: Set<string> = new Set(),
 ): WeekRow[] {
   const lineupByLeague = new Map(lineupOnly.map(l => [l.leagueId, l]));
-  const rows: WeekRow[] = matchups.map(m => ({
-    leagueId: m.leagueId,
-    leagueName: m.leagueName,
-    format: leagueFormat(m.league),
-    probability: m.winProbability,
-    margin: m.opponent ? m.me.distribution.banked - m.opponent.distribution.banked : null,
-    playersRemaining: m.me.playersRemaining,
-    otherRemaining: m.opponent?.playersRemaining ?? null,
-    status: m.status,
-    h2h: m,
-    chop: null,
-    lineup: null,
-  }));
+  const rows: WeekRow[] = matchups.map(m => {
+    // Over the whole round in a two-week round's second week: that is the margin that decides it.
+    const margin = m.opponent
+      ? (m.carried ?? 0) + m.me.distribution.banked - m.opponent.distribution.banked
+      : null;
+    const section = stageSection(m.stage) ?? 'regular';
+    return {
+      leagueId: m.leagueId,
+      leagueName: m.leagueName,
+      format: leagueFormat(m.league),
+      probability: m.winProbability,
+      margin,
+      playersRemaining: m.me.playersRemaining,
+      otherRemaining: m.opponent?.playersRemaining ?? null,
+      status: m.status,
+      h2h: m,
+      chop: null,
+      lineup: null,
+      section,
+      stage: m.stage && m.stage.kind === 'game' && m.stage.label !== 'Regular season'
+        ? stageText(m.stage, margin)
+        : null,
+    };
+  });
 
   for (const e of eliminations) {
+    if (e.eliminated && idleIds.has(e.leagueId)) continue;
     rows.push({
       leagueId: e.leagueId,
       leagueName: e.leagueName,
@@ -552,15 +575,90 @@ function toWeekRows(
       h2h: null,
       chop: e,
       lineup: lineupByLeague.get(e.leagueId) ?? null,
+      // Elimination leagues have no playoffs: every week they are alive is a regular-season week.
+      section: 'regular',
+      stage: null,
     });
   }
   return rows;
 }
 
-function MatchupsView({ rows }: { rows: WeekRow[] }) {
-  if (rows.length === 0) {
+/** One line under each section's title: what rides on the games in it. */
+const SECTION_BLURB: Record<WeekSection, string> = {
+  final: 'Win and it is the title.',
+  semi: 'Win and you are in the final.',
+  quarter: 'Win and you are in the semifinals.',
+  regular: 'Including median games and the elimination leagues you are still alive in.',
+  consolation: 'Placement games, toilet bowls and consolation brackets. Nothing for the title rides on these.',
+};
+
+/**
+ * The matchups, in sections by what is at stake: the final first, consolation games last.
+ *
+ * Each section is its own table, sorted closest first, so the sort a reader picks reorders the
+ * games within a round but can never lift a toilet-bowl game above a semifinal. Leagues with no
+ * game this week follow as one compact list.
+ */
+function MatchupsView({ rows, idle }: { rows: WeekRow[]; idle: IdleLeague[] }) {
+  if (rows.length === 0 && idle.length === 0) {
     return <Alert severity="info">No matchups in the selected formats.</Alert>;
   }
+  const groups = WEEK_SECTIONS
+    .map(section => ({ section, rows: rows.filter(r => r.section === section) }))
+    .filter(g => g.rows.length > 0);
+  // A plain regular-season week is one section; a heading over it would only repeat the page title.
+  const headed = idle.length > 0 || groups.length > 1 || groups.some(g => g.section !== 'regular');
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {groups.map(g => (
+        <Box key={g.section}>
+          {headed && (
+            <Box sx={{ mb: 1 }}>
+              <Typography variant="h6" component="h2" sx={{ lineHeight: 1.3 }}>
+                {WEEK_SECTION_TITLE[g.section]}
+                <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400, ml: 1, fontSize: '0.9rem' }}>
+                  {g.rows.length}
+                </Box>
+              </Typography>
+              <Typography variant="caption" color="text.secondary">{SECTION_BLURB[g.section]}</Typography>
+            </Box>
+          )}
+          <MatchupTable rows={g.rows} />
+        </Box>
+      ))}
+      {idle.length > 0 && <IdleList idle={idle} />}
+    </Box>
+  );
+}
+
+/** Leagues with no game this week, byes first: one line each, since there is nothing to price. */
+function IdleList({ idle }: { idle: IdleLeague[] }) {
+  const ordered = [...idle].sort((a, b) =>
+    (a.kind === b.kind ? 0 : a.kind === 'bye' ? -1 : 1)
+    || (a.nextWeek ?? 99) - (b.nextWeek ?? 99)
+    || a.leagueName.localeCompare(b.leagueName));
+  return (
+    <Paper variant="outlined" sx={{ p: 2 }}>
+      <Typography variant="subtitle2" component="h2">
+        No game this week
+        <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400, ml: 1 }}>{idle.length}</Box>
+      </Typography>
+      <Divider sx={{ my: 1 }} />
+      <Box component="ul" sx={{ m: 0, pl: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        {ordered.map(l => (
+          <Box component="li" key={l.leagueId} sx={{ display: 'flex', gap: 1, alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <Typography variant="body2" component="span"><LeagueLink leagueId={l.leagueId} name={l.leagueName} /></Typography>
+            <Typography variant="body2" component="span" sx={{ color: l.kind === 'bye' ? 'success.main' : 'text.secondary' }}>
+              {l.label}
+            </Typography>
+          </Box>
+        ))}
+      </Box>
+    </Paper>
+  );
+}
+
+function MatchupTable({ rows }: { rows: WeekRow[] }) {
 
   const columns: Column<WeekRow>[] = [
     {
@@ -580,6 +678,11 @@ function MatchupsView({ rows }: { rows: WeekRow[] }) {
             {r.chop && !r.chop.eliminated && ' · lowest is out'}
             {r.chop?.eliminated && ' · eliminated'}
           </Typography>
+          {r.stage && (
+            <Typography variant="caption" component="div" sx={{ color: 'text.secondary', fontSize: 11, lineHeight: 1.3 }}>
+              {r.stage}
+            </Typography>
+          )}
         </Box>
       ),
     },
@@ -628,7 +731,7 @@ function MatchupsView({ rows }: { rows: WeekRow[] }) {
       label: 'Margin',
       numeric: true,
       width: 90,
-      tooltip: 'Points you are ahead right now — of your opponent, or of the roster nearest the chop. Sort ascending to find where you are behind.',
+      tooltip: 'Points you are ahead right now — of your opponent, or of the roster nearest the chop. In the second week of a two-week round it is over both weeks, which is what decides it. Sort ascending to find where you are behind.',
       sortValue: r => r.margin,
       render: r => {
         if (r.margin == null) return <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>;
@@ -1043,6 +1146,9 @@ export default function WeekPage() {
     }
     // Elimination leagues have no matchup row, so they would otherwise show a count of 0.
     for (const e of data?.eliminations ?? []) counts[e.format] = (counts[e.format] ?? 0) + 1;
+    // A bye or a knockout is still a league; an eliminated chopped league is already counted above.
+    const counted = new Set((data?.eliminations ?? []).map(e => e.leagueId));
+    for (const l of data?.idle ?? []) if (!counted.has(l.leagueId)) counts[l.format] = (counts[l.format] ?? 0) + 1;
     return counts;
   }, [data]);
   const shownMatchups = React.useMemo(
@@ -1110,9 +1216,13 @@ export default function WeekPage() {
    * place for a league you are one bad week from being knocked out of. As a row they sit in the
    * same sort and read with the same anatomy as everything else.
    */
+  const shownIdle = React.useMemo(
+    () => (data ? (data.idle ?? []).filter(l => active.includes(l.format)) : []),
+    [data, active],
+  );
   const weekRows = React.useMemo(
-    () => toWeekRows(shownMatchups, shownEliminations, shownLineupOnly),
-    [shownMatchups, shownEliminations, shownLineupOnly],
+    () => toWeekRows(shownMatchups, shownEliminations, shownLineupOnly, new Set(shownIdle.map(l => l.leagueId))),
+    [shownMatchups, shownEliminations, shownLineupOnly, shownIdle],
   );
   const liveNow = weekRows.filter(r => r.status === 'live').length;
 
@@ -1233,7 +1343,7 @@ export default function WeekPage() {
             <Tab label="The Zone" />
           </Tabs>
 
-          {tab === 0 && <MatchupsView rows={weekRows} />}
+          {tab === 0 && <MatchupsView rows={weekRows} idle={shownIdle} />}
           {tab === 1 && <RootingView rows={shownRooting} />}
           {/* Takes the week from this page rather than owning a picker, so the tab can never
               disagree with the header about which week it is showing. */}

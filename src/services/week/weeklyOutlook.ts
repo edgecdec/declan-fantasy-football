@@ -1,6 +1,7 @@
 import { SleeperLeague, SleeperService } from '@/services/sleeper/sleeperService';
 import {
   MarketSide,
+  MatchupMarket,
   bestLineupsByRoster,
   buildMatchupMarkets,
   playerName,
@@ -10,6 +11,7 @@ import {
   SideDistribution,
   StarterInput,
   sideDistribution,
+  winProbability as matchupWinProbability,
 } from '@/services/betting/liveOdds';
 import { applyDefenceModel } from '@/services/betting/defenceModel';
 import { loadDefenceModel } from '@/services/betting/defenceHistory';
@@ -20,6 +22,8 @@ import {
   leagueFormat,
 } from '@/services/week/leagueFormat';
 import { RosterScore, eliminationProbabilities } from '@/services/week/choppedRisk';
+import { classifyWeek, earlierLegWeeks } from '@/services/week/playoffStage';
+import { REGULAR_STAGE, type WeekStage } from '@/services/week/weekSections';
 import { calculateProjectedPoints } from '@/services/stats/lineupOptimizer';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import playerData from '../../../data/sleeper_players.json';
@@ -60,6 +64,24 @@ export type LeagueWeekOutlook = {
   winProbability: number;
   remainingMinutes: number;
   status: MatchupStatus;
+  /** Which game this is: a playoff round, a placement game, or the regular season. */
+  stage?: WeekStage;
+  /**
+   * Points I lead by from this round's earlier weeks. Non-zero only in the second week of a
+   * two-week round, which is decided on the sum — and `winProbability` already includes it.
+   */
+  carried?: number;
+};
+
+/** A league with no game for me this week: a playoff bye, or knocked out. */
+export type IdleLeague = {
+  leagueId: string;
+  leagueName: string;
+  format: LeagueFormat;
+  kind: 'bye' | 'out';
+  /** "on bye; next game week 16", "out — lost the quarterfinal". */
+  label: string;
+  nextWeek: number | null;
 };
 
 /** A league a player is starting in, and whether that league has a real opponent. */
@@ -223,6 +245,8 @@ export type WeeklyOutlook = {
   games: NflGamesResponse | null;
   /** Leagues that returned nothing usable, so the UI can say so rather than hide them. */
   skipped: { leagueId: string; leagueName: string; reason: string }[];
+  /** Leagues with no game for me this week (a bye, or out), with when the next one is. */
+  idle: IdleLeague[];
 };
 
 const PLAYERS = (playerData as unknown as {
@@ -326,19 +350,26 @@ export async function buildWeeklyOutlook(
 
   const results = await Promise.all(
     leagues.map(async league => {
+      let priced: Awaited<ReturnType<typeof buildMatchupMarkets>> | null = null;
       try {
-        const priced = await buildMatchupMarkets(league.league_id, week, games ?? undefined);
-        return { league, priced };
+        priced = await buildMatchupMarkets(league.league_id, week, games ?? undefined);
       } catch {
-        return { league, priced: null };
+        priced = null;
       }
+      const mine = priced?.markets.find(m => m.a.ownerId === userId || m.b.ownerId === userId);
+      // A failed bracket read must not lose the matchup: it falls back to an unlabelled game.
+      const staged = league.status === 'pre_draft' || league.status === 'drafting'
+        ? null
+        : await stageOf(league, mine, userId, week).catch(() => null);
+      return { league, priced, mine, staged };
     }),
   );
 
   // Leagues with no head-to-head pairing, which still have a lineup worth rooting for.
   const noOpponent: { leagueId: string; leagueName: string; league: SleeperLeague }[] = [];
+  const idle: IdleLeague[] = [];
 
-  for (const { league, priced } of results) {
+  for (const { league, mine, staged } of results) {
     /*
      * A league that has not drafted has no lineup to price and never will for this week. Saying
      * so beats letting it fall through to the generic "no lineup set" — that reason is true of a
@@ -354,9 +385,18 @@ export async function buildWeeklyOutlook(
       continue;
     }
 
-    const mine = priced?.markets.find(
-      m => m.a.ownerId === userId || m.b.ownerId === userId,
-    );
+    if (!mine && staged && staged.stage.kind !== 'game') {
+      // A playoff bye or a knockout: no game, and not a fault — say which, and when the next one is.
+      idle.push({
+        leagueId: league.league_id,
+        leagueName: league.name,
+        format: leagueFormat(league),
+        kind: staged.stage.kind,
+        label: staged.stage.label,
+        nextWeek: staged.stage.kind === 'bye' ? staged.stage.nextWeek : null,
+      });
+      continue;
+    }
 
     if (!mine) {
       // Guillotine, chopped and survivor formats give every roster its own matchup_id, so
@@ -376,7 +416,14 @@ export async function buildWeeklyOutlook(
      * matchup on this page at 95% — a decided game showed as a coin-flip-adjacent 95% rather than
      * the certainty it was.
      */
-    const winProbability = iAmA ? mine.probA : 1 - mine.probA;
+    const carried = staged?.carried ?? 0;
+    /*
+     * The second week of a two-week round is decided on the SUM, so the first week's lead is
+     * added to my mean. Priced on this week alone, a semifinal led by 40 read as a coin flip.
+     */
+    const winProbability = carried === 0
+      ? (iAmA ? mine.probA : 1 - mine.probA)
+      : matchupWinProbability(withLead(me.distribution, carried), opponent.distribution);
     const scored = me.distribution.banked > 0 || opponent.distribution.banked > 0;
     const anyPlaying = [...me.starters, ...opponent.starters].some(s => s.gameState === 'in');
 
@@ -390,6 +437,8 @@ export async function buildWeeklyOutlook(
       winProbability,
       remainingMinutes: mine.remainingMinutes,
       status: statusFor(mine.remainingMinutes, scored, anyPlaying),
+      stage: staged?.stage ?? REGULAR_STAGE,
+      carried,
     });
   }
 
@@ -424,11 +473,18 @@ export async function buildWeeklyOutlook(
        * lineup" on a league you have been knocked out of reads like a fault otherwise.
        */
       const eliminated = lg.league.settings?.type === CHOPPED_LEAGUE_TYPE;
-      skipped.push({
-        leagueId: lg.leagueId,
-        leagueName: lg.leagueName,
-        reason: eliminated ? 'eliminated — no roster left' : 'no lineup set for this week yet',
-      });
+      if (eliminated) {
+        idle.push({
+          leagueId: lg.leagueId,
+          leagueName: lg.leagueName,
+          format: leagueFormat(lg.league),
+          kind: 'out',
+          label: 'eliminated — no roster left',
+          nextWeek: null,
+        });
+      } else {
+        skipped.push({ leagueId: lg.leagueId, leagueName: lg.leagueName, reason: 'no lineup set for this week yet' });
+      }
     }
   });
 
@@ -441,7 +497,56 @@ export async function buildWeeklyOutlook(
     games,
     eliminations,
     skipped,
+    idle,
   };
+}
+
+/** My side with a lead from earlier weeks added, for pricing a two-week round on the sum. */
+export function withLead(d: SideDistribution, lead: number): SideDistribution {
+  return { ...d, mean: d.mean + lead, banked: d.banked + lead };
+}
+
+/**
+ * This league's stage, and the lead a two-week round carries into its second week.
+ *
+ * Only reads brackets in a playoff week; elimination formats have no playoffs to place.
+ */
+async function stageOf(
+  league: SleeperLeague,
+  mine: MatchupMarket | undefined,
+  userId: string,
+  week: number,
+): Promise<{ stage: WeekStage; carried: number }> {
+  const start = league.settings?.playoff_week_start ?? 0;
+  if (!start || week < start || league.settings?.type === CHOPPED_LEAGUE_TYPE) {
+    return { stage: REGULAR_STAGE, carried: 0 };
+  }
+  const leagueId = league.league_id;
+  let rosterId: number | null = mine ? (mine.a.ownerId === userId ? mine.a.rosterId : mine.b.rosterId) : null;
+  if (rosterId === null) {
+    const rosters = await SleeperService.getRosters(leagueId);
+    rosterId = rosters.find(r => r.owner_id === userId)?.roster_id ?? null;
+  }
+  const [winners, losers] = await Promise.all([
+    SleeperService.getWinnersBracket(leagueId),
+    SleeperService.getLosersBracket(leagueId),
+  ]);
+  const stage = classifyWeek({ settings: league.settings, week, rosterId, winners, losers, hasGame: !!mine });
+
+  const earlier = earlierLegWeeks(stage, week);
+  if (!mine || earlier.length === 0) return { stage, carried: 0 };
+  const opponentId = mine.a.rosterId === rosterId ? mine.b.rosterId : mine.a.rosterId;
+  const legs = await Promise.all(earlier.map(w => SleeperService.getMatchups(leagueId, w)));
+  let carried = 0;
+  for (const leg of legs) {
+    for (const m of leg) {
+      // A commissioner's correction, where there is one, is the score that counts.
+      const pts = m.custom_points ?? m.points ?? 0;
+      if (m.roster_id === rosterId) carried += pts;
+      else if (m.roster_id === opponentId) carried -= pts;
+    }
+  }
+  return { stage, carried };
 }
 
 /**
@@ -493,7 +598,7 @@ export function buildRootingRows(
     if (!m.opponent) continue;
     if (m.status === 'final') continue; // nothing left to root for
 
-    const sensitivity = winSensitivity(m.me.distribution, m.opponent.distribution);
+    const sensitivity = winSensitivity(withLead(m.me.distribution, m.carried ?? 0), m.opponent.distribution);
     const ref: RootingLeagueRef = {
       leagueId: m.leagueId,
       leagueName: m.leagueName,

@@ -1,5 +1,7 @@
 import type { APIEmbed } from 'discord.js';
-import { chanceTextPlain, projectedRecord, type WeekOverview } from '@/lib/betting/weekOverview';
+import {
+  chanceTextPlain, groupsHeaded, idleInOrder, projectedRecord, weekGroups, type WeekOverview,
+} from '@/lib/betting/weekOverview';
 import { pad, padLeft } from './format';
 
 /**
@@ -19,6 +21,7 @@ export function weekImageEmbeds(data: WeekOverview, files: { week: string; rooti
     { title: weekTitle(data), color: COLOR, image: { url: `attachment://${files.week}` } },
     { color: COLOR, image: { url: `attachment://${files.rooting}` } },
   ];
+  // The no-game leagues are on the card itself; only what it cannot show goes in the text.
   const skipped = skippedText(data);
   if (skipped) embeds[0].description = skipped;
   return embeds;
@@ -33,12 +36,19 @@ export function renderWeekText(data: WeekOverview): APIEmbed[] {
     ...(data.eliminations.length ? [`expected chops ${t.expectedEliminations.toFixed(2)}`] : []),
   ];
   const lines = [`${pad('league', 14)}${padLeft('me', 7)}${padLeft('them', 7)}${padLeft('win', 6)}`];
-  for (const m of data.matchups) {
-    const mark = m.status === 'live' ? '*' : m.status === 'final' ? '=' : ' ';
-    lines.push(pad(m.leagueName, 13) + mark + padLeft(m.me.banked.toFixed(1), 7) + padLeft(m.opponent.banked.toFixed(1), 7) + padLeft(chanceTextPlain(m.winProbability), 6));
-  }
-  for (const e of data.eliminations) {
-    lines.push(pad(e.leagueName, 13) + 'c' + padLeft(e.eliminated ? '—' : e.banked.toFixed(1), 7) + padLeft('', 7) + padLeft(e.eliminated ? 'out' : chanceTextPlain(1 - e.probability), 6));
+  // In sections, as the This Week page lists them: final first, consolation games last.
+  const groups = weekGroups(data);
+  const headed = groupsHeaded(groups);
+  for (const g of groups) {
+    if (headed) lines.push(`— ${g.title.toLowerCase()} —`);
+    for (const m of g.matchups) {
+      const mark = m.status === 'live' ? '*' : m.status === 'final' ? '=' : ' ';
+      lines.push(pad(m.leagueName, 13) + mark + padLeft(m.me.banked.toFixed(1), 7) + padLeft(m.opponent.banked.toFixed(1), 7) + padLeft(chanceTextPlain(m.winProbability), 6));
+      if (m.note) lines.push(`  ${m.note}`);
+    }
+    for (const e of g.eliminations) {
+      lines.push(pad(e.leagueName, 13) + 'c' + padLeft(e.eliminated ? '—' : e.banked.toFixed(1), 7) + padLeft('', 7) + padLeft(e.eliminated ? 'out' : chanceTextPlain(1 - e.probability), 6));
+    }
   }
   const root = (label: string, rows: WeekOverview['rootFor']) => rows.length
     ? [label, ...rows.map(r => `${pad(r.name, 22)}${padLeft(`${r.netSwing > 0 ? '+' : ''}${r.netSwing.toFixed(2)}`, 7)}`)]
@@ -53,9 +63,17 @@ export function renderWeekText(data: WeekOverview): APIEmbed[] {
   if (rooting.length) {
     embeds.push({ title: 'Rooting interest', description: ['```', ...rooting, '```'].join('\n').slice(0, MAX_BODY), color: COLOR, footer: { text: 'expected wins riding on each player, netted across head-to-head leagues' } });
   }
-  const skipped = skippedText(data);
-  if (skipped) embeds[embeds.length - 1].description += `\n${skipped}`;
+  const notes = [idleText(data), skippedText(data)].filter(Boolean).join('\n');
+  if (notes) embeds[embeds.length - 1].description += `\n${notes}`;
   return embeds;
+}
+
+/** Leagues with no game this week, byes first: "No game: Superflex (on bye; next game week 16)". */
+export function idleText(data: Pick<WeekOverview, 'idle'>): string {
+  const idle = idleInOrder(data.idle);
+  if (idle.length === 0) return '';
+  const text = `No game this week: ${idle.map(l => `${l.name.trim()} (${l.label})`).join('; ')}`;
+  return text.length > 900 ? `${text.slice(0, 897)}…` : text;
 }
 
 function skippedText(data: WeekOverview): string {

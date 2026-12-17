@@ -27,7 +27,7 @@ export type SleeperLeague = {
   avatar?: string;
   settings: {
     playoff_week_start?: number;
-    playoff_type?: number; // 0=Consolation, 1=Toilet Bowl
+    playoff_type?: number; // losers bracket: 0=toilet bowl (lower scorer advances), 1=consolation (measured)
     playoff_teams?: number;
     league_average_match?: number;
     type?: number; // 0=redraft, 2=dynasty

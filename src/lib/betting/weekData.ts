@@ -5,6 +5,7 @@ import {
 } from '@/lib/betting/weekOverview';
 import { getNflStateOrFallback } from '@/services/common/seasonService';
 import { buildWeeklyOutlook, type RootingRow } from '@/services/week/weeklyOutlook';
+import { sectionRank, stageNote, stageSection } from '@/services/week/weekSections';
 import type { MarketSide } from '@/services/betting/matchupMarkets';
 
 /**
@@ -89,15 +90,28 @@ async function computeWeek(who: Who, weekOverride: number | null): Promise<WeekL
 
   const matchups: WeekMatchup[] = outlook.matchups
     .filter(m => m.opponent !== null)
-    .map(m => ({
-      leagueId: m.leagueId,
-      leagueName: m.leagueName,
-      me: side(m.me),
-      opponent: side(m.opponent!),
-      winProbability: m.winProbability,
-      status: m.status,
-    }));
-  const eliminations: WeekElimination[] = outlook.eliminations.map(e => ({
+    .map(m => {
+      const carried = m.carried ?? 0;
+      const lead = carried + m.me.distribution.banked - m.opponent!.distribution.banked;
+      return {
+        leagueId: m.leagueId,
+        leagueName: m.leagueName,
+        me: side(m.me),
+        opponent: side(m.opponent!),
+        winProbability: m.winProbability,
+        status: m.status,
+        section: stageSection(m.stage) ?? 'regular',
+        note: stageNote(m.stage, lead),
+        ...(carried ? { carried } : {}),
+      };
+    })
+    // The page's order: by section, then closest first within one (the outlook's own order).
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => sectionRank(a.m.section) - sectionRank(b.m.section) || a.i - b.i)
+    .map(({ m }) => m);
+  // An eliminated chopped league is listed once, under "no game this week", not as a row as well.
+  const idleIds = new Set(outlook.idle.map(l => l.leagueId));
+  const eliminations: WeekElimination[] = outlook.eliminations.filter(e => !(e.eliminated && idleIds.has(e.leagueId))).map(e => ({
     leagueId: e.leagueId,
     leagueName: e.leagueName,
     probability: e.probability,
@@ -120,6 +134,7 @@ async function computeWeek(who: Who, weekOverride: number | null): Promise<WeekL
       ...rootingSides(outlook.rooting),
       totals: weekTotals(matchups, eliminations),
       skipped: outlook.skipped.map(s => ({ leagueId: s.leagueId, name: s.leagueName, reason: s.reason })),
+      idle: outlook.idle.map(l => ({ leagueId: l.leagueId, name: l.leagueName, kind: l.kind, label: l.label })),
     },
   };
 }

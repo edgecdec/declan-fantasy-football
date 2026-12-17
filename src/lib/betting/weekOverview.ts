@@ -1,10 +1,11 @@
 import { rateWinProbability, type WinRatingKey } from '@/services/week/winRating';
+import { WEEK_SECTIONS, WEEK_SECTION_TITLE, type WeekSection } from '@/services/week/weekSections';
 
 /**
  * /week — one manager's week across every league, as the bot shows it: the shape the site sends,
  * and the totals worked out from it.
  *
- * Imports only winRating (itself import-free), because the bot loads this at runtime.
+ * Imports only winRating and weekSections (both import-free), because the bot loads this at runtime.
  */
 
 export type WeekStatus = 'not_started' | 'live' | 'between' | 'final';
@@ -27,6 +28,12 @@ export type WeekMatchup = {
   /** Chance I win, from the model the This Week page and the markets use. */
   winProbability: number;
   status: WeekStatus;
+  /** Which section the game sits in, final first. Absent means the regular season. */
+  section?: WeekSection;
+  /** What the section title does not already say: "wk 2/2 · up 23.3", "5th-place game". */
+  note?: string | null;
+  /** My lead from a two-week round's earlier week; the scores above are this week's only. */
+  carried?: number;
 };
 
 /** A league that chops its lowest scorer: no opponent, only a chance of going out. */
@@ -95,7 +102,47 @@ export type WeekOverview = {
   rootAgainst: WeekRootingRow[];
   totals: WeekTotals;
   skipped: { leagueId: string; name: string; reason: string }[];
+  /** Leagues with no game this week: "on bye; next game week 16", "out — lost the quarterfinal". */
+  idle?: { leagueId: string; name: string; kind: 'bye' | 'out'; label: string }[];
 };
+
+/** My lead in the game, over the whole round when it runs two weeks. */
+export function matchupLead(m: Pick<WeekMatchup, 'me' | 'opponent' | 'carried'>): number {
+  return (m.carried ?? 0) + m.me.banked - m.opponent.banked;
+}
+
+export type WeekGroup = {
+  section: WeekSection;
+  title: string;
+  matchups: WeekMatchup[];
+  eliminations: WeekElimination[];
+};
+
+/**
+ * The leagues in sections, as the This Week page lists them: final, semis, quarters, regular
+ * season (elimination leagues included), then consolation games. Order within a section is kept.
+ */
+export function weekGroups(data: Pick<WeekOverview, 'matchups' | 'eliminations'>): WeekGroup[] {
+  return WEEK_SECTIONS
+    .map(section => ({
+      section,
+      title: WEEK_SECTION_TITLE[section],
+      matchups: data.matchups.filter(m => (m.section ?? 'regular') === section),
+      eliminations: section === 'regular' ? data.eliminations : [],
+    }))
+    .filter(g => g.matchups.length + g.eliminations.length > 0);
+}
+
+/** Section titles are worth their space only when the week is not one plain regular-season list. */
+export function groupsHeaded(groups: WeekGroup[], idle: WeekOverview['idle'] = []): boolean {
+  return (idle?.length ?? 0) > 0 || groups.length > 1 || groups.some(g => g.section !== 'regular');
+}
+
+/** No-game leagues in reading order: byes first (they still matter), then the ones that are out. */
+export function idleInOrder(idle: WeekOverview['idle'] = []): NonNullable<WeekOverview['idle']> {
+  return [...(idle ?? [])].sort((a, b) =>
+    (a.kind === b.kind ? 0 : a.kind === 'bye' ? -1 : 1) || a.name.localeCompare(b.name));
+}
 
 const RATING_KEYS: WinRatingKey[] = ['solid_you', 'likely_you', 'lean_you', 'tossup', 'lean_them', 'likely_them', 'solid_them'];
 
@@ -108,10 +155,11 @@ export function weekTotals(matchups: WeekMatchup[], eliminations: WeekEliminatio
   return {
     matchups: matchups.length,
     expectedWins: sum(m => m.winProbability),
-    winningNow: started.filter(m => m.me.banked > m.opponent.banked).length,
+    // On the round's aggregate: in a two-week round's second week that is what decides it.
+    winningNow: started.filter(m => matchupLead(m) > 0).length,
     started: started.length,
-    won: decided.filter(m => m.me.banked > m.opponent.banked).length,
-    lost: decided.filter(m => m.me.banked < m.opponent.banked).length,
+    won: decided.filter(m => matchupLead(m) > 0).length,
+    lost: decided.filter(m => matchupLead(m) < 0).length,
     live: matchups.filter(m => m.status === 'live').length + eliminations.filter(e => e.status === 'live').length,
     pointsFor: sum(m => m.me.banked),
     pointsAgainst: sum(m => m.opponent.banked),

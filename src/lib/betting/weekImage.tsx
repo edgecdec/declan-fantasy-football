@@ -5,7 +5,8 @@ import {
   type StatusTone,
 } from '@/lib/betting/imageKit';
 import {
-  projectedRecord, type WeekElimination, type WeekMatchup, type WeekOverview, type WeekRootingRow, type WeekStatus,
+  groupsHeaded, idleInOrder, matchupLead, projectedRecord, weekGroups,
+  type WeekElimination, type WeekMatchup, type WeekOverview, type WeekRootingRow, type WeekStatus,
 } from '@/lib/betting/weekOverview';
 import type { WinRatingKey } from '@/services/week/winRating';
 
@@ -26,6 +27,10 @@ const TILE_H = 112;
 const TILE_GAP = 12;
 const RATING_H = 58;
 const SECTION_H = 40;
+/** The title strip over each group of the week card: CHAMPIONSHIP, SEMIFINALS, … */
+const GROUP_H = 30;
+/** One no-game league at the foot of the week card: a name and "on bye; next game week 16". */
+const IDLE_ROW_H = 28;
 
 const rgba = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16);
@@ -143,9 +148,11 @@ function WinCell({ p, label }: { p: number; label?: string }) {
 function MatchupRow({ m, index }: { m: WeekMatchup; index: number }) {
   const pill = STATUS_PILL[m.status];
   const started = m.status !== 'not_started';
-  const lead = m.me.banked - m.opponent.banked;
+  // Coloured by the round's aggregate, which in a two-week round's second week is what decides it.
+  const lead = matchupLead(m);
   const mine = !started || Math.abs(lead) < 0.005 ? C.text : lead > 0 ? C.good : C.bad;
   const left = m.status === 'final' ? 'final' : `${m.me.playersRemaining} left vs ${m.opponent.playersRemaining}`;
+  const sub = m.note ? `${clip(m.note, 26)} · vs ${clip(m.opponent.name, 12)}` : `vs ${clip(m.opponent.name, 16)} · ${left}`;
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: ROW_H, flexShrink: 0, padding: `0 ${PAD_X}px`, backgroundColor: index % 2 ? C.rowAlt : C.row, borderBottom: `1px solid ${C.divider}` }}>
       <div style={{ display: 'flex', flexDirection: 'column', width: COL.league, flexShrink: 0 }}>
@@ -153,7 +160,7 @@ function MatchupRow({ m, index }: { m: WeekMatchup; index: number }) {
           <div style={{ fontSize: T.body + 1, fontWeight: 700, color: C.text, whiteSpace: 'nowrap' }}>{clip(m.leagueName, pill ? 22 : 27)}</div>
           {pill ? <Pill {...pill} /> : null}
         </div>
-        <div style={{ fontSize: T.micro - 1, color: C.dim, marginTop: 3, whiteSpace: 'nowrap' }}>{`vs ${clip(m.opponent.name, 16)} · ${left}`}</div>
+        <div style={{ fontSize: T.micro - 1, color: C.dim, marginTop: 3, whiteSpace: 'nowrap' }}>{sub}</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', width: COL.score, flexShrink: 0, fontSize: T.body + 2, fontWeight: 700 }}>
         <div style={{ color: mine }}>{pts(m.me.banked)}</div>
@@ -200,18 +207,50 @@ function ColumnHeads({ cols }: { cols: [string, number, 'left' | 'right'][] }) {
   );
 }
 
-export function weekImageHeight(data: Pick<WeekOverview, 'matchups' | 'eliminations'>): number {
+function GroupTitle({ title, n }: { title: string; n: number }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-end', height: GROUP_H, flexShrink: 0, padding: `0 ${PAD_X}px 6px`, fontSize: T.micro, fontWeight: 700, color: C.muted, borderBottom: `1px solid ${C.divider}` }}>
+      <div>{title.toUpperCase()}</div>
+      <div style={{ color: C.dim, marginLeft: 8, fontWeight: 400 }}>{String(n)}</div>
+    </div>
+  );
+}
+
+/** Leagues with no game this week, one short line each, so a bye is never just missing. */
+function IdleRows({ idle }: { idle: NonNullable<WeekOverview['idle']> }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <GroupTitle title="No game this week" n={idle.length} />
+      {idleInOrder(idle).map(l => (
+        <div key={l.leagueId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: IDLE_ROW_H, flexShrink: 0, padding: `0 ${PAD_X}px`, fontSize: T.small, borderBottom: `1px solid ${C.divider}` }}>
+          <div style={{ color: C.muted, fontWeight: 700, whiteSpace: 'nowrap' }}>{clip(l.name.trim(), 34)}</div>
+          <div style={{ color: l.kind === 'bye' ? C.good : C.dim, whiteSpace: 'nowrap' }}>{clip(l.label, 40)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function weekImageHeight(data: Pick<WeekOverview, 'matchups' | 'eliminations' | 'idle'>): number {
   const rating = data.matchups.length ? RATING_H : 0;
-  return 4 + HEADER_STRIP_H + TITLE_H + TILE_H + 16 + rating + COLS_H + (data.matchups.length + data.eliminations.length) * ROW_H + FOOTER_H;
+  const groups = weekGroups(data);
+  const idle = data.idle?.length ?? 0;
+  const titles = groupsHeaded(groups, data.idle) ? groups.length * GROUP_H : 0;
+  const idleRows = idle ? GROUP_H + idle * IDLE_ROW_H : 0;
+  return 4 + HEADER_STRIP_H + TITLE_H + TILE_H + 16 + rating + COLS_H + titles
+    + (data.matchups.length + data.eliminations.length) * ROW_H + idleRows + FOOTER_H;
 }
 
 export function renderWeekImage(data: WeekOverview): ImageResponse {
   const t = data.totals;
   const lead = t.pointsFor - t.pointsAgainst;
   const decided = t.won + t.lost;
+  const groups = weekGroups(data);
+  const headed = groupsHeaded(groups, data.idle);
+  let index = 0;
   return renderCard(
     <div style={{ display: 'flex', flexDirection: 'column', width: W }}>
-      <Header data={data} title="This week" subtitle="every matchup · closest first" />
+      <Header data={data} title="This week" subtitle={headed ? 'by round · closest first' : 'every matchup · closest first'} />
       <div style={{ display: 'flex', justifyContent: 'space-between', padding: `0 ${PAD_X}px 16px` }}>
         <Tile
           label="PROJ. RECORD"
@@ -241,10 +280,16 @@ export function renderWeekImage(data: WeekOverview): ImageResponse {
       </div>
       {data.matchups.length ? <RatingStrip ratings={t.ratings} /> : null}
       <ColumnHeads cols={[['LEAGUE', COL.league, 'left'], ['SCORE', COL.score, 'left'], ['PROJECTED', COL.proj, 'left'], ['WIN', COL.win, 'right']]} />
-      {data.matchups.map((m, i) => <MatchupRow key={m.leagueId} m={m} index={i} />)}
-      {data.eliminations.map((e, i) => <EliminationRow key={e.leagueId} e={e} index={data.matchups.length + i} />)}
+      {groups.map(g => (
+        <div key={g.section} style={{ display: 'flex', flexDirection: 'column' }}>
+          {headed ? <GroupTitle title={g.title} n={g.matchups.length + g.eliminations.length} /> : null}
+          {g.matchups.map(m => <MatchupRow key={m.leagueId} m={m} index={index++} />)}
+          {g.eliminations.map(e => <EliminationRow key={e.leagueId} e={e} index={index++} />)}
+        </div>
+      ))}
+      {data.idle?.length ? <IdleRows idle={data.idle} /> : null}
       <Footer
-        left={<div>win % from the This Week model · SAFE = chance of not posting the lowest score</div>}
+        left={<div>win % from the This Week model · SAFE = not the lowest score</div>}
         note={data.skipped.length ? `${data.skipped.length} skipped` : undefined}
       />
     </div>,
