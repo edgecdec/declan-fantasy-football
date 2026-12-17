@@ -5,6 +5,7 @@ import type { ChopResponse } from '@/lib/betting/chopTypes';
 import type { PlayoffsBody } from '@/lib/betting/playoffOdds';
 import type { LuckOverview, PlayoffsOverview } from '@/lib/betting/userOverviewMath';
 import type { WeekOverview } from '@/lib/betting/weekOverview';
+import type { LeaguesResponse } from '@/lib/betting/leagueList';
 
 /**
  * The bot's client for `/api/bot/*`.
@@ -436,4 +437,12 @@ function chopParams(leagueId: string, discordUserId: string, week?: number | nul
 /** A linked user's guillotine leagues this season, chopped or not, for /chop's autocomplete. */
 export function fetchChopLeagues(discordUserId: string): Promise<SiteResult<{ leagues: { leagueId: string; name: string }[] }>> {
   return call<{ leagues: { leagueId: string; name: string }[] }>(`/api/bot/chop/leagues?discordUserId=${encodeURIComponent(discordUserId)}`);
+}
+
+/** A manager's leagues in a season, with ids; with `playerId`, who has that player in each. */
+export function fetchLeagues(who: OverviewWho, opts: { season?: number | null; playerId?: string | null } = {}): Promise<SiteResult<LeaguesResponse>> {
+  const params = new URLSearchParams(overviewParams(who));
+  if (opts.season) params.set('season', String(opts.season));
+  if (opts.playerId) params.set('player', opts.playerId);
+  return call<LeaguesResponse>(`/api/bot/leagues?${params}`);
 }

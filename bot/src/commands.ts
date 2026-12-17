@@ -47,6 +47,7 @@ import {
   fetchPlayoffsImage,
   fetchPlayoffsOverview,
   fetchPlayoffsOverviewImage,
+  fetchLeagues,
   fetchWeek,
   fetchWeekImage,
   type OverviewWho,
@@ -65,6 +66,9 @@ import { playoffsImageEmbed, renderPlayoffsText } from './playoffsView';
 import { chopImageEmbed, renderChopText } from './chopView';
 import { overviewImageEmbed, renderLuckOverview, renderPlayoffsOverview } from './overviewView';
 import { renderWeekText, weekImageEmbeds } from './weekView';
+import { messages, renderLeagues, resolvePlayer, searchPlayers, type IndexPlayer } from './leaguesView';
+import type { FormatFilter, StatusFilter } from '@/lib/betting/leagueList';
+import playerIndex from '../../data/player_index.json';
 import { renderSchedulePercentileText, renderScheduleText, scheduleImageEmbed } from './scheduleView';
 import {
   matchupButtonId,
@@ -206,6 +210,34 @@ export const commandDefinitions = [
     .addUserOption(o => o.setName('user').setDescription('Or a linked Discord user'))
     .addIntegerOption(o =>
       o.setName('week').setDescription('Defaults to the current week').setMinValue(1).setMaxValue(18),
+    ),
+  new SlashCommandBuilder()
+    .setName('leagues')
+    .setDescription('A Sleeper user’s leagues with their ids — and, with player, who has him in each')
+    .addStringOption(o => o.setName('user').setDescription('A Sleeper username. Defaults to you.'))
+    .addStringOption(o =>
+      o.setName('player').setDescription('An NFL player: who has him in each league').setAutocomplete(true),
+    )
+    .addIntegerOption(o =>
+      o.setName('season').setDescription('Defaults to this season').setMinValue(2017).setMaxValue(2100),
+    )
+    .addStringOption(o =>
+      o.setName('status').setDescription('Defaults to all').addChoices(
+        { name: 'all', value: 'all' },
+        { name: 'active (still playing for the title)', value: 'active' },
+        { name: 'eliminated (out, chopped, consolation)', value: 'eliminated' },
+      ),
+    )
+    .addStringOption(o =>
+      o.setName('format').setDescription('Only one kind of league').addChoices(
+        { name: 'redraft', value: 'redraft' },
+        { name: 'dynasty', value: 'dynasty' },
+        { name: 'keeper', value: 'keeper' },
+        { name: 'guillotine', value: 'guillotine' },
+        { name: 'best ball', value: 'bestball' },
+        { name: 'superflex', value: 'superflex' },
+        { name: 'IDP', value: 'idp' },
+      ),
     ),
   new SlashCommandBuilder()
     .setName('schedules')
@@ -1015,6 +1047,41 @@ async function handleWeek(i: ChatInputCommandInteraction): Promise<void> {
   await i.editReply({ embeds: renderWeekText(res.data), allowedMentions: { parse: [] } });
 }
 
+const PLAYERS = playerIndex as Record<string, IndexPlayer>;
+
+/**
+ * /leagues — every league a Sleeper user has this season, each with its id in a code span and the
+ * ids again as one copyable block. With `player`, who has him in each. Defaults to the caller,
+ * through their linked account, as /week does.
+ */
+async function handleLeagues(i: ChatInputCommandInteraction): Promise<void> {
+  const username = i.options.getString('user')?.trim() || null;
+  const rawPlayer = i.options.getString('player')?.trim() || null;
+  const season = i.options.getInteger('season');
+  const status = (i.options.getString('status') ?? 'all') as StatusFilter;
+  const format = (i.options.getString('format') ?? null) as FormatFilter | null;
+
+  const playerId = rawPlayer ? resolvePlayer(PLAYERS, rawPlayer) : null;
+  if (rawPlayer && !playerId) {
+    await i.editReply({ content: `No player called “${rawPlayer}” — pick one from the list as you type.`, allowedMentions: { parse: [] } });
+    return;
+  }
+  const who: OverviewWho = username ? { username } : { discordUserId: i.user.id };
+  const res = await fetchLeagues(who, { season, playerId });
+  if (!res.ok) {
+    await i.editReply({
+      content: res.error === 'not_linked'
+        ? 'You are not linked to a Sleeper account, so pass one: `/leagues user:<sleeper name>`'
+        : `Could not list those leagues: ${res.error}`,
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  const [first, ...rest] = messages(renderLeagues(res.data, { status, format }));
+  await i.editReply({ embeds: first, allowedMentions: { parse: [] } });
+  for (const embeds of rest) await i.followUp({ embeds, allowedMentions: { parse: [] } });
+}
+
 async function handleLuck(i: ChatInputCommandInteraction): Promise<void> {
   const overview = overviewWho(i);
   if (overview) return handleLuckOverview(i, overview);
@@ -1508,6 +1575,11 @@ export async function handleAutocomplete(i: AutocompleteInteraction): Promise<vo
     await autocompleteChopLeagues(i);
     return;
   }
+  if (i.commandName === 'leagues') {
+    // Answered from the player index the bot already holds: no site call inside the 3s window.
+    await i.respond(searchPlayers(PLAYERS, i.options.getFocused()).map(p => ({ name: p.label, value: p.id })));
+    return;
+  }
   if (i.commandName === 'matchup' && i.guildId) {
     await autocompleteManagers(i);
     return;
@@ -1617,6 +1689,7 @@ export async function handleInteraction(i: ChatInputCommandInteraction): Promise
       case 'playoffs': return await handlePlayoffs(i);
       case 'chop': return await handleChop(i);
       case 'week': return await handleWeek(i);
+      case 'leagues': return await handleLeagues(i);
       case 'matchup': return await handleMatchup(i);
       case 'openbets': return await handleOpenBets(i);
       case 'bethistory': return await handleBetHistory(i);
