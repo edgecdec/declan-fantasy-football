@@ -63,7 +63,7 @@ export function loadPlayoffs(leagueId: string | null | undefined): Promise<Playo
 }
 
 /** The scoreboard for a week, through the same proxy the site uses, called directly rather than over HTTP. */
-async function loadGames(season: string, week: number): Promise<NflGamesResponse | null> {
+export async function loadGames(season: string, week: number): Promise<NflGamesResponse | null> {
   return (await nflGames(new Request(`http://local/api/betting/nfl-games?season=${season}&week=${week}`))
     .then(r => r.json())
     .catch(() => null)) as NflGamesResponse | null;

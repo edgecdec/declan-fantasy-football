@@ -15,7 +15,9 @@ import {
   Typography,
   Collapse,
   IconButton,
-  Tooltip
+  Tooltip,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
@@ -58,6 +60,8 @@ interface DataTableProps<T> {
    */
   minWidth?: number;
   renderDetailPanel?: (row: T) => React.ReactNode; // New prop for expansion
+  /** Extra styling for one row, e.g. to highlight the reader's own. Sorting moves it with the row. */
+  rowSx?: (row: T) => SxProps<Theme> | undefined;
 }
 
 // --- Inner Row Component ---
@@ -67,13 +71,15 @@ function Row<T>({
   index,
   columns, 
   keyField, 
-  renderDetailPanel 
+  renderDetailPanel,
+  rowSx,
 }: { 
   row: T, 
   index: number,
   columns: Column<T>[], 
   keyField: keyof T | ((row: T) => string), 
-  renderDetailPanel?: (row: T) => React.ReactNode 
+  renderDetailPanel?: (row: T) => React.ReactNode,
+  rowSx?: (row: T) => SxProps<Theme> | undefined,
 }) {
   const [open, setOpen] = React.useState(false);
   const key = typeof keyField === 'function' ? keyField(row) : (row as any)[keyField] as string;
@@ -91,6 +97,7 @@ function Row<T>({
           // specificity as MuiTableCell's own rule, so which one won depended on Emotion's
           // style-injection order, leaving a stray rule under one or two columns per row.
           ...(renderDetailPanel ? { '& > *': { borderBottom: 'none' } } : {}),
+          ...((rowSx?.(row) ?? {}) as object),
         }}
       >
         {renderDetailPanel && (
@@ -155,7 +162,8 @@ export default function DataTable<T>({
   defaultRowsPerPage = 25,
   noDataMessage = "No data found.",
   minWidth = 750,
-  renderDetailPanel
+  renderDetailPanel,
+  rowSx,
 }: DataTableProps<T>) {
   const [order, setOrder] = React.useState<Order>(defaultSortOrder);
   const [orderBy, setOrderBy] = React.useState<string>(defaultSortBy || columns[0]?.id || '');
@@ -243,6 +251,7 @@ export default function DataTable<T>({
                 columns={columns}
                 keyField={keyField}
                 renderDetailPanel={renderDetailPanel}
+                rowSx={rowSx}
               />
             ))}
             {data.length === 0 && (

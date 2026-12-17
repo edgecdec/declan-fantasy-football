@@ -40,6 +40,9 @@ import {
   fetchMatchupImage,
   fetchLuckOverview,
   fetchLuckOverviewImage,
+  fetchChop,
+  fetchChopImage,
+  fetchChopLeagues,
   fetchPlayoffs,
   fetchPlayoffsImage,
   fetchPlayoffsOverview,
@@ -59,6 +62,7 @@ import { americanOdds, money, pad, padLeft, percent } from './format';
 import { luckButtons, luckImageEmbed, parseLuckButtonId, renderLuckText } from './luckView';
 import { marketsImageEmbed, marketsImageName, renderMarketsEmbed } from './marketsView';
 import { playoffsImageEmbed, renderPlayoffsText } from './playoffsView';
+import { chopImageEmbed, renderChopText } from './chopView';
 import { overviewImageEmbed, renderLuckOverview, renderPlayoffsOverview } from './overviewView';
 import { renderWeekText, weekImageEmbeds } from './weekView';
 import { renderSchedulePercentileText, renderScheduleText, scheduleImageEmbed } from './scheduleView';
@@ -186,6 +190,15 @@ export const commandDefinitions = [
       o.setName('player').setDescription('With all_leagues: a Sleeper username'),
     )
     .addUserOption(o => o.setName('user').setDescription('With all_leagues: a linked Discord user')),
+  new SlashCommandBuilder()
+    .setName('chop')
+    .setDescription('Guillotine leagues: who gets chopped this week, live — works after you are chopped too')
+    .addStringOption(o =>
+      o.setName('league').setDescription('One of your guillotine leagues, or any Sleeper league id').setAutocomplete(true),
+    )
+    .addIntegerOption(o =>
+      o.setName('week').setDescription('A past week for its result. Defaults to the next chop.').setMinValue(1).setMaxValue(18),
+    ),
   new SlashCommandBuilder()
     .setName('week')
     .setDescription('This week across all your leagues — every matchup, the totals, who to root for')
@@ -1159,6 +1172,74 @@ async function handlePlayoffs(i: ChatInputCommandInteraction): Promise<void> {
   await i.editReply({ embeds: [renderPlayoffsText(res.data)], allowedMentions: { parse: [] } });
 }
 
+/**
+ * The caller's guillotine leagues, chopped or not, briefly cached: autocomplete must answer within
+ * three seconds and fires on every keystroke, and a season's league list barely changes.
+ */
+const chopLeagueCache = new Map<string, { at: number; leagues: { leagueId: string; name: string }[] }>();
+
+async function chopLeaguesFor(discordUserId: string): Promise<{ leagueId: string; name: string }[] | null> {
+  const hit = chopLeagueCache.get(discordUserId);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.leagues;
+  const res = await fetchChopLeagues(discordUserId);
+  if (!res.ok) return res.status === 404 ? null : hit?.leagues ?? [];
+  chopLeagueCache.set(discordUserId, { at: Date.now(), leagues: res.data.leagues });
+  while (chopLeagueCache.size > 200) chopLeagueCache.delete(chopLeagueCache.keys().next().value as string);
+  return res.data.leagues;
+}
+
+async function autocompleteChopLeagues(i: AutocompleteInteraction): Promise<void> {
+  const typed = i.options.getFocused().toLowerCase();
+  const leagues = (await chopLeaguesFor(i.user.id).catch(() => null)) ?? [];
+  await i.respond(leagues
+    .filter(l => !typed || l.name.toLowerCase().includes(typed))
+    .slice(0, 25)
+    .map(l => ({ name: l.name.slice(0, 100), value: l.leagueId })));
+}
+
+/**
+ * /chop — one guillotine league's chop line: every roster still in, most likely chop first, live.
+ * League-level, so it answers the same whether the caller is alive, chopped, or not in it at all;
+ * the caller's row is marked when they are linked. Without `league`, their only guillotine league.
+ */
+async function handleChop(i: ChatInputCommandInteraction): Promise<void> {
+  const typed = i.options.getString('league')?.trim() || null;
+  const week = i.options.getInteger('week');
+  let leagueId = typed && /^\d{6,25}$/.test(typed) ? typed : null;
+  if (!leagueId) {
+    const mine = await chopLeaguesFor(i.user.id);
+    if (mine === null) {
+      await i.editReply('You are not linked to a Sleeper account, so pass a league id: `/chop league:<id>`');
+      return;
+    }
+    const matches = typed ? mine.filter(l => l.name.toLowerCase().includes(typed.toLowerCase())) : mine;
+    if (matches.length !== 1) {
+      await i.editReply(matches.length === 0
+        ? (typed ? `None of your guillotine leagues is called “${typed}”.` : 'You are not in a guillotine league this season.')
+        : `Pick one with \`league:\` — ${matches.map(l => l.name).join(', ')}`);
+      return;
+    }
+    leagueId = matches[0].leagueId;
+  }
+
+  const res = await fetchChop(leagueId, i.user.id, week);
+  if (!res.ok) {
+    await i.editReply(`No chop odds for that league: ${res.error}`);
+    return;
+  }
+  const image = await fetchChopImage(leagueId, i.user.id, week);
+  if (image.ok) {
+    await i.editReply({
+      embeds: [chopImageEmbed(res.data, 'chop.png')],
+      files: [new AttachmentBuilder(image.data, { name: 'chop.png' })],
+      allowedMentions: { parse: [] },
+    });
+    return;
+  }
+  console.error('[bot] chop image failed:', image.error);
+  await i.editReply({ embeds: [renderChopText(res.data)], allowedMentions: { parse: [] } });
+}
+
 async function handleWebsite(i: ChatInputCommandInteraction): Promise<void> {
   const base = (process.env.SITE_URL ?? 'https://fantasyfootball.edgecdec.com').replace(/\/$/, '');
   const resolved = resolveLeagues(i.guildId!, i.channelId, null);
@@ -1423,6 +1504,10 @@ async function handleAdmin(i: ChatInputCommandInteraction): Promise<void> {
  * invites the refusal rather than preventing it.
  */
 export async function handleAutocomplete(i: AutocompleteInteraction): Promise<void> {
+  if (i.commandName === 'chop') {
+    await autocompleteChopLeagues(i);
+    return;
+  }
   if (i.commandName === 'matchup' && i.guildId) {
     await autocompleteManagers(i);
     return;
@@ -1530,6 +1615,7 @@ export async function handleInteraction(i: ChatInputCommandInteraction): Promise
       case 'luck': return await handleLuck(i);
       case 'schedules': return await handleSchedules(i);
       case 'playoffs': return await handlePlayoffs(i);
+      case 'chop': return await handleChop(i);
       case 'week': return await handleWeek(i);
       case 'matchup': return await handleMatchup(i);
       case 'openbets': return await handleOpenBets(i);

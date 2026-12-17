@@ -1,6 +1,7 @@
 import type { BotMarket, BotMarketsResponse } from '@/lib/betting/botMarkets';
 import type { LuckSort, LuckTeam } from '@/lib/betting/luckSort';
 import type { ScheduleSwapResponse } from '@/lib/betting/scheduleSwap';
+import type { ChopResponse } from '@/lib/betting/chopTypes';
 import type { PlayoffsBody } from '@/lib/betting/playoffOdds';
 import type { LuckOverview, PlayoffsOverview } from '@/lib/betting/userOverviewMath';
 import type { WeekOverview } from '@/lib/betting/weekOverview';
@@ -415,4 +416,24 @@ export function fetchWeekImage(who: OverviewWho, week: number | null, view: 'wee
 /** The playoff odds card. */
 export function fetchPlayoffsImage(leagueId: string): Promise<SiteResult<Buffer>> {
   return fetchPng('/api/bot/playoffs/image', new URLSearchParams({ leagueId }));
+}
+
+/** Who gets chopped this week in a guillotine league; `discordUserId` marks the caller's roster. */
+export function fetchChop(leagueId: string, discordUserId: string, week?: number | null): Promise<SiteResult<ChopResponse>> {
+  return call<ChopResponse>(`/api/bot/chop?${chopParams(leagueId, discordUserId, week)}`);
+}
+
+export function fetchChopImage(leagueId: string, discordUserId: string, week?: number | null): Promise<SiteResult<Buffer>> {
+  return fetchPng('/api/bot/chop/image', chopParams(leagueId, discordUserId, week));
+}
+
+function chopParams(leagueId: string, discordUserId: string, week?: number | null): URLSearchParams {
+  const params = new URLSearchParams({ leagueId, discordUserId });
+  if (week) params.set('week', String(week));
+  return params;
+}
+
+/** A linked user's guillotine leagues this season, chopped or not, for /chop's autocomplete. */
+export function fetchChopLeagues(discordUserId: string): Promise<SiteResult<{ leagues: { leagueId: string; name: string }[] }>> {
+  return call<{ leagues: { leagueId: string; name: string }[] }>(`/api/bot/chop/leagues?discordUserId=${encodeURIComponent(discordUserId)}`);
 }

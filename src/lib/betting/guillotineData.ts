@@ -13,7 +13,7 @@ import { sideDistribution, type StarterInput } from '@/services/betting/liveOdds
  */
 
 const SLEEPER_BASE = 'https://api.sleeper.app/v1';
-const SEED = 20260904;
+export const SEED = 20260904;
 
 export type LeagueLite = {
   league_id: string;
@@ -150,18 +150,24 @@ export function guillotineFinished(raw: GuillotineRaw): { winner: string | null;
   return { winner, ladder };
 }
 
-export async function computeGuillotine(
-  leagueId: string,
-  loadGames: (season: string, week: number) => Promise<NflGamesResponse | null>,
-): Promise<GuillotineLoad> {
+/**
+ * Sleeper's league, rosters and users, the score that chopped each roster, and a final Sleeper has
+ * scored but not marked already settled. Shared by /playoffs and /chop, so the two always agree on
+ * who is alive and which week is next.
+ */
+export async function loadGuillotineRaw(leagueId: string): Promise<
+  | { ok: true; raw: GuillotineRaw; over: boolean }
+  | { ok: false; status: 422 | 502; error: string }
+> {
   const [league, rosters, users] = await Promise.all([
     j<LeagueLite>(`${SLEEPER_BASE}/league/${leagueId}`),
     j<RosterLite[]>(`${SLEEPER_BASE}/league/${leagueId}/rosters`),
     j<UserLite[]>(`${SLEEPER_BASE}/league/${leagueId}/users`),
   ]);
-  if (!league || !rosters) return { status: 502, body: { ok: false, error: 'Could not load the league from Sleeper.' } };
+  if (!league || !rosters) return { ok: false, status: 502, error: 'Could not load the league from Sleeper.' };
+  if (!isGuillotineLeague(league)) return { ok: false, status: 422, error: 'This is not a guillotine (chopped) league.' };
   if (league.settings.disable_elimination) {
-    return { status: 422, body: { ok: false, error: 'This league has elimination turned off, so nobody is chopped.' } };
+    return { ok: false, status: 422, error: 'This league has elimination turned off, so nobody is chopped.' };
   }
 
   // The score that chopped each eliminated roster: one matchups call per chop week.
@@ -169,7 +175,6 @@ export async function computeGuillotine(
   const matchupsByWeek = new Map<number, MatchupLite[]>(await Promise.all(chopWeeks.map(async w =>
     [w, (await j<MatchupLite[]>(`${SLEEPER_BASE}/league/${leagueId}/matchups/${w}`)) ?? []] as [number, MatchupLite[]])));
   let raw: GuillotineRaw = { league, rosters, users, matchupsByWeek };
-  const info = { leagueId, name: league.name ?? 'League', season: league.season };
 
   // Past the final chop with the final not yet marked on the rosters: settle it from the scores. If
   // even that fails it is still over: report it done rather than price a week that has no chop.
@@ -182,13 +187,30 @@ export async function computeGuillotine(
       raw = { ...raw, rosters: settled, matchupsByWeek: new Map([...matchupsByWeek, [final, finalWeek ?? []]]) };
     }
   }
+  return { ok: true, raw, over: over || raw.rosters.filter(r => choppedWeekOf(r) === null).length <= 1 };
+}
 
-  if (over || raw.rosters.filter(r => choppedWeekOf(r) === null).length <= 1) {
+/** One week's matchups straight from Sleeper, for a past week's final scores. */
+export function loadMatchups(leagueId: string, week: number): Promise<MatchupLite[] | null> {
+  return j<MatchupLite[]>(`${SLEEPER_BASE}/league/${leagueId}/matchups/${week}`);
+}
+
+export async function computeGuillotine(
+  leagueId: string,
+  loadGames: (season: string, week: number) => Promise<NflGamesResponse | null>,
+): Promise<GuillotineLoad> {
+  const loaded = await loadGuillotineRaw(leagueId);
+  if (!loaded.ok) return { status: loaded.status, body: { ok: false, error: loaded.error } };
+  const { raw, over } = loaded;
+  const { league } = raw;
+  const info = { leagueId, name: league.name ?? 'League', season: league.season };
+
+  if (over) {
     const { winner, ladder } = guillotineFinished(raw);
     return { status: 409, body: { ok: false, error: guillotineOverMessage(winner), finished: { league: info, ladder } } };
   }
 
-  const week = nextChopWeek(league, rosters);
+  const week = nextChopWeek(league, raw.rosters);
   const games = await loadGames(league.season, week).catch(() => null);
   const best = games?.ok ? await bestLineupsByRoster(leagueId, week, games).catch(() => null) : null;
   if (!best) return { status: 502, body: { ok: false, error: `Could not price week ${week}'s lineups.` } };
