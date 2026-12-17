@@ -1,9 +1,7 @@
 import * as React from 'react';
 import type { Metadata } from 'next';
-import { preload } from 'react-dom';
 import { GoogleAnalytics } from '@next/third-parties/google';
 import ThemeRegistry from '@/components/ThemeRegistry/ThemeRegistry';
-import { ROBOTO_LATIN_URL } from '@/components/ThemeRegistry/fonts';
 import AppLayout from '@/components/layout/AppLayout';
 import { UserProvider } from '@/context/UserContext';
 import { CustomRankingsProvider } from '@/context/CustomRankingsContext';
@@ -22,8 +20,6 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // The preload next/font/google used to emit for the latin face.
-  preload(ROBOTO_LATIN_URL, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <html lang="en">
       <body suppressHydrationWarning={true}>
