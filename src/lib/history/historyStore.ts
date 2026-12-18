@@ -9,8 +9,9 @@ import type { SeasonHistory } from '@/lib/history/historyGames';
  *
  * A finished season is final and kept for good. A season under way is kept under the number of
  * weeks it had finished when it was read: once another week finishes the key no longer matches
- * and it is read again. It also expires after a couple of hours, for stat corrections and for a
- * bracket winner Sleeper records a little after the week ends.
+ * and it is read again. Within a week it also expires after twelve hours, for stat corrections and
+ * for a bracket winner Sleeper records a little after the week ends: the key already changes with
+ * every finished week, so a shorter limit only re-read data that had not changed.
  *
  * Everything here is re-fetchable from Sleeper, so it is a cache in every sense: a failed read or
  * write just means a fetch, and the directory can be deleted at any time. Under data/, which the
@@ -19,7 +20,15 @@ import type { SeasonHistory } from '@/lib/history/historyGames';
 
 /** Bumped whenever SeasonHistory's shape or meaning changes, so old files are never misread. */
 const VERSION = 1;
-const LIVE_MS = 2 * 60 * 60_000;
+/** How long a season under way is trusted, on disk and in memory together, since it was fetched. */
+export const LIVE_SEASON_MS = 12 * 60 * 60_000;
+/** Never less than a minute in memory, so a file read near its limit is not re-read on every call. */
+const MIN_LEFT_MS = 60_000;
+
+/** What is left of a season-under-way's twelve hours, for the memo of one just read from disk. */
+export function liveLeft(at: number, now = Date.now()): number {
+  return Math.max(MIN_LEFT_MS, LIVE_SEASON_MS - (now - at));
+}
 
 /** `HISTORY_CACHE_DIR=off` turns it off; tests point it at a scratch directory. */
 function dir(): string | null {
@@ -36,18 +45,25 @@ function file(leagueId: string): string | null {
 
 type Stored = { v: number; key: string; at: number; season: SeasonHistory };
 
-/** `key` is 'final' for a finished season, else the weeks it had finished (`wk13`). */
-export async function readSeason(leagueId: string, key: string, now = Date.now()): Promise<SeasonHistory | null> {
+/**
+ * `key` is 'final' for a finished season, else the weeks it had finished (`wk13`). With when it was
+ * fetched, so whatever keeps it in memory can keep it only for the rest of its time.
+ */
+export async function readStoredSeason(leagueId: string, key: string, now = Date.now()): Promise<{ season: SeasonHistory; at: number } | null> {
   const f = file(leagueId);
   if (!f) return null;
   try {
     const stored = JSON.parse(await fs.readFile(f, 'utf8')) as Stored;
     if (stored.v !== VERSION || stored.key !== key) return null;
-    if (key !== 'final' && now - stored.at > LIVE_MS) return null;
-    return stored.season;
+    if (key !== 'final' && now - stored.at > LIVE_SEASON_MS) return null;
+    return { season: stored.season, at: stored.at };
   } catch {
     return null;
   }
+}
+
+export async function readSeason(leagueId: string, key: string, now = Date.now()): Promise<SeasonHistory | null> {
+  return (await readStoredSeason(leagueId, key, now))?.season ?? null;
 }
 
 let warned = false;

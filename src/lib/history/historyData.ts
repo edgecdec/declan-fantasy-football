@@ -2,7 +2,7 @@ import { resolveManager, type Who } from '@/lib/betting/userOverview';
 import { crossRivalryView, rivalsView, sharedChains, type ChainSeasons, type SharedChain } from '@/lib/history/historyCross';
 import { bracketRounds, compactSeason, mergeSeasons, seasonWeeks, type SeasonHistory } from '@/lib/history/historyGames';
 import { sleeperPace } from '@/lib/history/historyPace';
-import { readSeason, writeSeason } from '@/lib/history/historyStore';
+import { LIVE_SEASON_MS, liveLeft, readStoredSeason, writeSeason } from '@/lib/history/historyStore';
 import type { CrossRivalryView, HistoryView, LeagueHistoryData, RivalsView } from '@/lib/history/historyTypes';
 import {
   careerView, findManager, leagueView, managerList, matrixView, playedIn, rivalryView,
@@ -44,8 +44,8 @@ export function clearHistoryMemo(): void {
 
 // ---------------------------------------------------------------- one season
 
-/** A season under way is re-read once its next week is in, and within the week every half hour. */
-const SEASON_LIVE_MS = 30 * 60_000;
+/** A season under way is re-read once its next week is in, and within the week every twelve hours. */
+const SEASON_LIVE_MS = LIVE_SEASON_MS;
 const SEASON_FINAL_MS = 24 * 60 * 60_000;
 /** A read with a hole in it (a failed fetch) is retried soon and never written to disk. */
 const SEASON_GAP_MS = 60_000;
@@ -106,8 +106,10 @@ export function loadSeasonHistory(league: SleeperLeague, state: SleeperNflState)
   }
   const entry: SeasonEntry = { key, expires: Date.now() + SEASON_GAP_MS, data: Promise.resolve(null as unknown as SeasonHistory) };
   entry.data = (async () => {
-    const stored = await readSeason(id, key);
-    return stored ? { season: stored, ttl: key === 'final' ? SEASON_FINAL_MS : SEASON_LIVE_MS } : fetchSeason(league, done, key);
+    const stored = await readStoredSeason(id, key);
+    // From disk, a season under way keeps only the rest of its twelve hours, not twelve more.
+    if (stored) return { season: stored.season, ttl: key === 'final' ? SEASON_FINAL_MS : liveLeft(stored.at) };
+    return fetchSeason(league, done, key);
   })().then(
     ({ season, ttl }) => {
       entry.expires = Date.now() + ttl;

@@ -10,7 +10,7 @@ import {
 } from '@/lib/history/historyCrossImage';
 import { makePacer } from '@/lib/history/historyPace';
 import { parseHistoryRequest } from '@/lib/history/historyRequest';
-import { readSeason, writeSeason } from '@/lib/history/historyStore';
+import { LIVE_SEASON_MS, liveLeft, readSeason, readStoredSeason, writeSeason } from '@/lib/history/historyStore';
 import { games3 } from '@/lib/history/historyViews';
 import { CARD_W } from '@/lib/betting/imageKit';
 import type { BracketMatch } from '@/lib/betting/playoffBracket';
@@ -318,7 +318,12 @@ test('the season cache: a finished season kept for good, a running one only for 
     await writeSeason('7654321', 'wk5', alpha25, 0);
     assert.deepEqual(await readSeason('7654321', 'wk5', 60_000), alpha25);
     assert.equal(await readSeason('7654321', 'wk6', 60_000), null, 'another week finished: read it again');
-    assert.equal(await readSeason('7654321', 'wk5', 3 * 3_600_000), null, 'and not for ever even within a week');
+    assert.deepEqual(await readSeason('7654321', 'wk5', 11 * 3_600_000), alpha25, 'twelve hours within a week: the key changes each week anyway');
+    assert.equal(await readSeason('7654321', 'wk5', 13 * 3_600_000), null, 'but not for ever, for stat corrections');
+    // Read back from disk, a season keeps only the rest of its twelve hours in memory, never less than a minute.
+    assert.equal((await readStoredSeason('7654321', 'wk5', 3_600_000))?.at, 0);
+    assert.equal(liveLeft(0, 3 * 3_600_000), LIVE_SEASON_MS - 3 * 3_600_000);
+    assert.equal(liveLeft(0, LIVE_SEASON_MS + 5_000), 60_000);
     await writeSeason('../escape', 'final', alpha24);
     assert.deepEqual(fs.readdirSync(dir).sort(), ['1234567.json', '7654321.json'], 'only numeric ids become files');
     fs.writeFileSync(path.join(dir, '1111111.json'), '{"v":0,"key":"final","at":0,"season":{}}');
