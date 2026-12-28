@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { REGULATION_MINUTES } from '@/services/betting/liveOdds';
+import { freshMemo, reconcileGames, type SleeperScheduleGame } from '@/services/betting/scoreboard';
 
 /**
  * NFL game state, proxied from ESPN.
@@ -10,13 +11,23 @@ import { REGULATION_MINUTES } from '@/services/betting/liveOdds';
  * clock for every game.
  *
  * Proxied rather than called from the browser for two reasons: it avoids
- * depending on ESPN's CORS headers, and the 30s revalidate means a room full of
+ * depending on ESPN's CORS headers, and the 30s reuse means a room full of
  * people refreshing during a slate still only hits ESPN twice a minute.
+ *
+ * The reuse is an in-process cache that never serves an expired copy, NOT Next's data cache: that
+ * one answers the first request after a quiet spell with whatever it last stored, which once priced
+ * a finished game as half-played (see services/betting/scoreboard.ts). Games Sleeper has marked
+ * complete, or that kicked off longer ago than any game runs, are reported final whatever ESPN says.
  */
 const ESPN_SCOREBOARD_URL =
   'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 
-const REVALIDATE_SECONDS = 30;
+const REUSE_MS = 30_000;
+/** Sleeper's schedule only ever moves a game to final, so it can be reused a little longer. */
+const SCHEDULE_REUSE_MS = 60_000;
+/** The schedule is a cross-check, not a dependency: past this, go without it. */
+const SCHEDULE_TIMEOUT_MS = 2_500;
+const SLEEPER_SCHEDULE_URL = 'https://api.sleeper.com/schedule/nfl/regular';
 /** ESPN's seasontype for the regular season. */
 const ESPN_REGULAR_SEASON = 2;
 const QUARTERS = 4;
@@ -104,6 +115,37 @@ async function resolveWeek(
   }
 }
 
+/** ESPN's scoreboard JSON as parsed, untyped as it always was here, and when it was fetched. */
+type EspnBoard = { at: number; data: Awaited<ReturnType<Response['json']>> };
+
+const boards = freshMemo<EspnBoard>(REUSE_MS, 8);
+const schedules = freshMemo<SleeperScheduleGame[] | null>(SCHEDULE_REUSE_MS, 4);
+
+async function espnBoard(url: string): Promise<EspnBoard> {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`ESPN returned ${res.status}`);
+  return { at: Date.now(), data: await res.json() };
+}
+
+/** Sleeper's schedule for a season: which games Sleeper itself has scored as complete. Null on any failure. */
+function sleeperSchedule(season: string): Promise<SleeperScheduleGame[] | null> {
+  return schedules.get(season, async () => {
+    const res = await fetch(`${SLEEPER_SCHEDULE_URL}/${encodeURIComponent(season)}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SCHEDULE_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`Sleeper schedule returned ${res.status}`);
+    const rows = (await res.json()) as SleeperScheduleGame[];
+    return Array.isArray(rows) ? rows : null;
+  }).catch(() => null);
+}
+
+/** For tests: forget every cached scoreboard and schedule. */
+export function clearScoreboardCache(): void {
+  boards.clear();
+  schedules.clear();
+}
+
 export async function GET(request: Request) {
   try {
     const target = await resolveWeek(new URL(request.url).searchParams);
@@ -113,17 +155,11 @@ export async function GET(request: Request) {
       ? `${ESPN_SCOREBOARD_URL}?dates=${target.season}&seasontype=${ESPN_REGULAR_SEASON}&week=${target.week}`
       : ESPN_SCOREBOARD_URL;
 
-    const res = await fetch(url, {
-      next: { revalidate: REVALIDATE_SECONDS },
-    });
-    if (!res.ok) {
-      return NextResponse.json(
-        { ok: false, error: `ESPN returned ${res.status}` },
-        { status: 502 },
-      );
-    }
-
-    const data = await res.json();
+    const [board, schedule] = await Promise.all([
+      boards.get(url, () => espnBoard(url)),
+      target ? sleeperSchedule(target.season) : Promise.resolve(null),
+    ]);
+    const data = board.data;
     const games: NflGame[] = [];
     const teamToGame: Record<string, string> = {};
 
@@ -175,9 +211,10 @@ export async function GET(request: Request) {
       ok: true,
       // The week actually fetched, so a consumer can tell it got what it asked for.
       week: target?.week ?? data.week?.number ?? null,
-      games,
+      games: reconcileGames(games, schedule, target?.week ?? null, Date.now()),
       teamToGame,
-      fetchedAt: new Date().toISOString(),
+      // When ESPN was asked, not when this response was built: a reused copy says how old it is.
+      fetchedAt: new Date(board.at).toISOString(),
     };
     return NextResponse.json(payload);
   } catch (e) {
