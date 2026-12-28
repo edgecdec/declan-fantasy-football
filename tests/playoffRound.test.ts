@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildRoundSides, pairsFromRows, roundFor, roundPairs, roundProbability, roundStatus, type RoundInput, type RoundSide,
+  buildRoundSides, pairRoundProbability, pairsFromRows, roundFor, roundPairs, roundProbability, roundStatus,
+  type RoundInput, type RoundSide,
 } from '@/lib/betting/playoffRound';
+import { stageNote, stageText } from '@/services/week/weekSections';
 import { simulateBracketLive, type BracketMatch } from '@/lib/betting/playoffBracket';
 import { TEAM_WEEK_SD } from '@/lib/betting/seasonSim';
 import { winProbability } from '@/services/betting/liveOdds';
@@ -34,6 +36,7 @@ const side = (rosterId: number, banked: number, mean: number, sd: number, left: 
   distribution: { banked, mean, variance: sd * sd, remaining: mean - banked },
   playersRemaining: left,
   starters: Array.from({ length: Math.max(1, left) }, () => ({ gameState: state })),
+  lineup: [{ projectedPoints: mean / 2 }, { projectedPoints: mean / 2 }],
 });
 type Side = ReturnType<typeof side>;
 const week = (wk: number, games: [Side, Side, number][]): MarketsResult => ({
@@ -153,6 +156,7 @@ test('a later week Sleeper has not projected yet falls back to the season model'
   const wk16 = week(16, [[side(ME, 80, 120, 10, 3, 'in'), side(THEM, 90, 115, 9, 4, 'in'), 120]]);
   // Every starter at zero is "no projections yet", not a lineup that bad.
   const blank17 = week(17, [[side(ME, 0, 5, 1, 10, 'pre'), side(THEM, 0, 140, 25, 10, 'pre'), 600]]);
+  (blank17.markets[0].a as unknown as { lineup: { projectedPoints: number }[] }).lineup = [{ projectedPoints: 0 }, { projectedPoints: 0 }];
   const sides = buildRoundSides(input({ markets: new Map([[16, wk16], [17, blank17]]), seasonMean: id => (id === ME ? 131 : 136) }));
   const w17 = sides.get(ME)!.weeks[1];
   assert.deepEqual([w17.source, w17.mean, w17.variance], ['season', 131, TEAM_WEEK_SD * TEAM_WEEK_SD]);
@@ -222,6 +226,21 @@ test('parity: /matchup\'s chance in a two-week final is /playoffs\' title chance
     // And what each card prints.
     assert.equal(chanceText(matchup.p).replace('%', ''), pctText(t));
   }
+  // The This Week page and the bot's /week price the same pairing with pairRoundProbability, from the
+  // same weeks and markets: a fourth surface, the same number.
+  const page = pairRoundProbability({ weeks: [16, 17], currentWeek: 16, settled: new Map(), markets, a: ME, b: THEM });
+  assert.equal(page, round.odds(ME, THEM));
+  assert.equal(page, title);
+  const pageOther = pairRoundProbability({ weeks: [16, 17], currentWeek: 16, settled: new Map(), markets, a: THEM, b: ME });
+  assert.ok(Math.abs(pageOther! - playoffs.teams.find(x => x.rosterId === THEM)!.title) < 1e-12);
+  // In the second week too, with the first settled (Sleeper's points) — Tuesday onward.
+  const tuesday = new Map([[`16:${ME}`, 147.54], [`16:${THEM}`, 145.33]]);
+  const legTwo = { weeks: [16, 17], currentWeek: 17, settled: tuesday, markets: new Map([[17, wk17]]) };
+  const legTwoSides = buildRoundSides({ ...legTwo, pairs, seasonMean: () => null });
+  assert.equal(
+    pairRoundProbability({ ...legTwo, a: ME, b: THEM }),
+    roundProbability(legTwoSides.get(ME)!, legTwoSides.get(THEM)!, true),
+  );
   // The week-only number /matchup used to show is a different number.
   assert.notEqual(chanceText(wk16.markets[0].probA), chanceText(title));
   // Any week of the round shows the round's chance; a week outside it is not a round.
@@ -297,4 +316,24 @@ test('/playoffs row: the score is never cut, and a two-week round shows its proj
     assert.ok(narrow.length <= max, `${max}: ${narrow}`);
     if (max >= 36) assert.ok(narrow.endsWith('· 147.5–120.6'), `${max}: ${narrow}`);
   }
+});
+
+test('the page prices a round only where the lineup model can: paired in every week, projections out', () => {
+  const wk16 = week(16, [[side(ME, 80, 120, 10, 3, 'in'), side(THEM, 90, 115, 9, 4, 'in'), 120]]);
+  const wk17 = week(17, [[side(ME, 0, 130, 25, 10, 'pre'), side(THEM, 0, 140, 25, 10, 'pre'), 600]]);
+  const base = { weeks: [16, 17], currentWeek: 16, settled: new Map<string, number>(), a: ME, b: THEM };
+  assert.ok(pairRoundProbability({ ...base, markets: new Map([[16, wk16], [17, wk17]]) })! < 0.5);
+  assert.equal(pairRoundProbability({ ...base, markets: new Map([[16, wk16]]) }), null, 'next week not loaded');
+  const repaired = week(17, [[side(ME, 0, 130, 25, 10, 'pre'), side(7, 0, 140, 25, 10, 'pre'), 600]]);
+  assert.equal(pairRoundProbability({ ...base, markets: new Map([[16, wk16], [17, repaired]]) }), null, 'not the same pairing next week');
+  const blank = week(17, [[side(ME, 0, 0, 0, 10, 'pre'), side(THEM, 0, 140, 25, 10, 'pre'), 600]]);
+  (blank.markets[0].a as unknown as { lineup: { projectedPoints: number }[] }).lineup = [{ projectedPoints: 0 }];
+  assert.equal(pairRoundProbability({ ...base, markets: new Map([[16, wk16], [17, blank]]) }), null, 'next week not projected yet');
+});
+
+test('the page says whose odds it shows in the first week of two', () => {
+  const stage = { kind: 'game' as const, section: 'final' as const, label: 'Final', leg: 1, legs: 2 };
+  assert.equal(stageText(stage, 26.9, true), 'Final, leg 1 of 2, odds over both weeks');
+  assert.equal(stageText(stage, 26.9), 'Final, leg 1 of 2, round odds after week 1', 'unpriced: still this week alone');
+  assert.equal(stageNote(stage, 26.9, true), 'leg 1/2 · odds over both wks');
 });

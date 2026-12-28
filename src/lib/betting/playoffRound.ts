@@ -1,6 +1,6 @@
 import { TEAM_WEEK_SD } from '@/lib/betting/seasonSim';
 import { winProbability } from '@/services/betting/liveOdds';
-import { buildMatchupMarkets, type MarketsResult } from '@/services/betting/matchupMarkets';
+import { buildMatchupMarkets, type MarketSide, type MarketsResult } from '@/services/betting/matchupMarkets';
 import { freshMemo } from '@/services/betting/scoreboard';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import type { CurrentRound } from '@/lib/betting/playoffsData';
@@ -88,10 +88,13 @@ export function roundProbability(a: RoundSide, b: RoundSide, aWinsTie?: boolean)
 }
 
 /**
- * A lineup projected under this share of its season-model week is taken to have no projections
- * yet (every starter at zero), not to be that bad: no real lineup falls that far.
+ * A later week's lineup with no starter projected above zero: Sleeper has not projected that week
+ * yet. Decided from the lineup alone, so every surface that prices a round (/playoffs, /matchup,
+ * the This Week page) agrees on when the lineup model is usable.
  */
-const UNPRICED_SHARE = 0.4;
+export function hasProjections(side: Pick<MarketSide, 'lineup'>): boolean {
+  return side.lineup.some(l => l.projectedPoints > 0);
+}
 
 export type RoundInput = {
   /** The round's weeks, e.g. [16, 17]. */
@@ -127,7 +130,7 @@ export function buildRoundSides(input: RoundInput): Map<number, RoundSide> {
       const found = marketSide(wk, id);
       const season = input.seasonMean(id);
       const d = found?.side.distribution;
-      const unpriced = !d || (wk > input.currentWeek && season !== null && d.mean < season * UNPRICED_SHARE);
+      const unpriced = !d || (wk > input.currentWeek && !hasProjections(found!.side));
       if (unpriced) {
         const mean = season ?? d?.mean ?? 0;
         return { week: wk, state: 'upcoming', banked: 0, mean, variance: TEAM_WEEK_SD * TEAM_WEEK_SD, playersRemaining: found?.side.playersRemaining ?? 0, source: 'season' };
@@ -142,6 +145,35 @@ export function buildRoundSides(input: RoundInput): Map<number, RoundSide> {
     sides.set(id, sumWeeks(id, weeks));
   }
   return sides;
+}
+
+/**
+ * One pairing's round chance from the lineup model alone, or null where that is not possible: the
+ * two are not paired in every week to come, or a week to come has no projections yet (which
+ * /playoffs fills from the season model, a model only it holds).
+ *
+ * The This Week page and the bot's /week use this. Given the same weeks, points and markets it is
+ * exactly what /playoffs and /matchup compute, since it is the same buildRoundSides and
+ * roundProbability — so all four print one number.
+ */
+export function pairRoundProbability(input: {
+  weeks: number[];
+  currentWeek: number;
+  settled: Map<string, number>;
+  markets: Map<number, MarketsResult | null>;
+  a: number;
+  b: number;
+  aWinsTie?: boolean;
+}): number | null {
+  const { a, b } = input;
+  const paired = (wk: number) => (input.markets.get(wk)?.markets ?? [])
+    .some(m => (m.a.rosterId === a && m.b.rosterId === b) || (m.a.rosterId === b && m.b.rosterId === a));
+  if (!input.weeks.filter(w => w >= input.currentWeek).every(paired)) return null;
+  const sides = buildRoundSides({ ...input, pairs: [[a, b]], seasonMean: () => null });
+  const x = sides.get(a);
+  const y = sides.get(b);
+  if (!x || !y || [...x.weeks, ...y.weeks].some(w => w.source === 'season')) return null;
+  return roundProbability(x, y, input.aWinsTie);
 }
 
 /**

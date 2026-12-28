@@ -43,19 +43,19 @@ export function stageSection(stage: WeekStage | undefined): WeekSection | null {
 }
 
 /**
- * The stage as one line: "Semifinal", "Final, leg 1 of 2, round odds after week 1",
+ * The stage as one line: "Semifinal", "Final, leg 1 of 2, odds over both weeks",
  * "Semifinal, leg 2 of 2, leading by 23.3".
  *
  * `aggregateLead` is my lead over the whole round so far: earlier legs plus this week's points. It
- * is only said in a later leg. In the first leg the score beside it is the whole story, and the win
- * chance is this week's alone — the round cannot be priced before next week's lineups exist — so
- * the line says that instead.
+ * is only said in a later leg; in the first the score beside it is the whole story. `roundPriced`
+ * says the win chance is the whole round's (next week's lineups priced in, as /playoffs does). When
+ * next week has no projections yet the chance is this week's alone, and the line says so.
  */
-export function stageText(stage: WeekStage, aggregateLead: number | null = null): string {
+export function stageText(stage: WeekStage, aggregateLead: number | null = null, roundPriced = false): string {
   if (stage.kind !== 'game') return stage.label;
   if (stage.legs <= 1) return stage.label;
   const base = `${stage.label}, leg ${stage.leg} of ${stage.legs}`;
-  if (stage.leg <= 1) return `${base}, round odds after week 1`;
+  if (stage.leg <= 1) return `${base}, ${roundPriced ? 'odds over both weeks' : 'round odds after week 1'}`;
   if (aggregateLead === null) return base;
   return `${base}, ${leadText(aggregateLead)}`;
 }
@@ -70,13 +70,13 @@ export function leadText(lead: number): string {
  * The stage in a few characters, for a row that already sits under its section's title: what the
  * title does not say. Null when it says nothing more ("Semifinal" under Semifinals).
  */
-export function stageNote(stage: WeekStage | undefined, aggregateLead: number | null = null): string | null {
+export function stageNote(stage: WeekStage | undefined, aggregateLead: number | null = null, roundPriced = false): string | null {
   if (!stage) return null;
   if (stage.kind !== 'game') return stage.label;
   const legs = stage.legs <= 1
     ? null
     : stage.leg <= 1
-      ? `leg 1/${stage.legs} · round odds after wk 1`
+      ? `leg 1/${stage.legs} · ${roundPriced ? 'odds over both wks' : 'round odds after wk 1'}`
       : `leg ${stage.leg}/${stage.legs}${aggregateLead !== null ? ` · ${shortLead(aggregateLead)}` : ''}`;
   const named = stage.section === 'consolation' || (stage.section === 'regular' && stage.label !== REGULAR_STAGE.label);
   if (named) return legs ? `${stage.label} · ${legs}` : stage.label;

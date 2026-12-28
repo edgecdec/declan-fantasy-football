@@ -580,7 +580,7 @@ function toWeekRows(
       lineup: null,
       section,
       stage: m.stage && m.stage.kind === 'game' && m.stage.label !== 'Regular season'
-        ? stageText(m.stage, margin)
+        ? stageText(m.stage, margin, m.roundPriced)
         : null,
     };
   });

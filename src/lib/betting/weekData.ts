@@ -86,7 +86,11 @@ async function computeWeek(who: Who, weekOverride: number | null): Promise<WeekL
     .catch(() => null)) as NflGamesResponse | null;
   if (!games?.ok) return { status: 502, body: { ok: false, error: 'NFL scoreboard unavailable.' } };
 
-  const outlook = await buildWeeklyOutlook(manager.userId, season, week, { games });
+  // Later weeks' scoreboards for two-week rounds, through the handler as above.
+  const loadGames = (w: number) => nflGames(new Request(`http://local/api/betting/nfl-games?season=${season}&week=${w}`))
+    .then(r => r.json() as Promise<NflGamesResponse>)
+    .catch(() => null);
+  const outlook = await buildWeeklyOutlook(manager.userId, season, week, { games, loadGames });
 
   const matchups: WeekMatchup[] = outlook.matchups
     .filter(m => m.opponent !== null)
@@ -101,7 +105,7 @@ async function computeWeek(who: Who, weekOverride: number | null): Promise<WeekL
         winProbability: m.winProbability,
         status: m.status,
         section: stageSection(m.stage) ?? 'regular',
-        note: stageNote(m.stage, lead),
+        note: stageNote(m.stage, lead, m.roundPriced),
         ...(carried ? { carried } : {}),
         ...(m.earlier?.length ? { legs: m.earlier } : {}),
       };

@@ -1,6 +1,7 @@
 import { SleeperLeague, SleeperService } from '@/services/sleeper/sleeperService';
 import {
   MarketSide,
+  MarketsResult,
   MatchupMarket,
   bestLineupsByRoster,
   buildMatchupMarkets,
@@ -29,6 +30,7 @@ import { RosterScore, eliminationProbabilities } from '@/services/week/choppedRi
 import { classifyWeek, earlierLegWeeks } from '@/services/week/playoffStage';
 import { REGULAR_STAGE, carriedLead, type LegScore, type WeekStage } from '@/services/week/weekSections';
 import { calculateProjectedPoints } from '@/services/stats/lineupOptimizer';
+import { pairRoundProbability, weekMarkets } from '@/lib/betting/playoffRound';
 import type { NflGamesResponse } from '@/app/api/betting/nfl-games/route';
 import playerData from '../../../data/sleeper_players.json';
 
@@ -75,6 +77,11 @@ export type LeagueWeekOutlook = {
    * two-week round, which is decided on the sum — and `winProbability` already includes it.
    */
   carried?: number;
+  /**
+   * True when `winProbability` is the whole round's — every week of a two-week round, priced by
+   * the round model /playoffs and /matchup use (playoffRound.ts) — rather than this week's alone.
+   */
+  roundPriced?: boolean;
   /** Each earlier week of this round, both sides' points: the round's scoreboard is built on them. */
   earlier?: LegScore[];
 };
@@ -334,7 +341,14 @@ export async function buildWeeklyOutlook(
    * The scoreboard, when the caller already has it. The bot's /week runs this on the server, where
    * the relative `/api/betting/nfl-games` URL below means nothing; it passes the route's answer in.
    */
-  options: { games?: NflGamesResponse | null } = {},
+  options: {
+    games?: NflGamesResponse | null;
+    /**
+     * The scoreboard for another week — the rest of a two-week round. Server callers pass the
+     * route handler; the browser default fetches the relative URL, as for `games`.
+     */
+    loadGames?: (week: number) => Promise<NflGamesResponse | null>;
+  } = {},
 ): Promise<WeeklyOutlook> {
   const leagues = await SleeperService.getLeagues(userId, season);
 
@@ -358,6 +372,18 @@ export async function buildWeeklyOutlook(
   const matchups: LeagueWeekOutlook[] = [];
   const skipped: WeeklyOutlook['skipped'] = [];
 
+  // Later weeks' scoreboards, fetched once however many two-week rounds need them.
+  const otherGames = new Map<number, Promise<NflGamesResponse | null>>();
+  const gamesFor = (w: number) => {
+    if (!otherGames.has(w)) {
+      otherGames.set(w, (options.loadGames
+        ? options.loadGames(w)
+        : fetch(`/api/betting/nfl-games?season=${season}&week=${w}`).then(r => r.json() as Promise<NflGamesResponse>)
+      ).catch(() => null));
+    }
+    return otherGames.get(w)!;
+  };
+
   const results = await Promise.all(
     leagues.map(async league => {
       let priced: Awaited<ReturnType<typeof buildMatchupMarkets>> | null = null;
@@ -371,7 +397,11 @@ export async function buildWeeklyOutlook(
       const staged = league.status === 'pre_draft' || league.status === 'drafting'
         ? null
         : await stageOf(league, mine, userId, week).catch(() => null);
-      return { league, priced, mine, staged };
+      const myRoster = mine ? (mine.a.ownerId === userId ? mine.a.rosterId : mine.b.rosterId) : null;
+      const round = mine && priced && staged && myRoster !== null
+        ? await roundChance(league.league_id, week, staged, mine, priced, myRoster, gamesFor).catch(() => null)
+        : null;
+      return { league, priced, mine, staged, round };
     }),
   );
 
@@ -379,7 +409,7 @@ export async function buildWeeklyOutlook(
   const noOpponent: { leagueId: string; leagueName: string; league: SleeperLeague }[] = [];
   const idle: IdleLeague[] = [];
 
-  for (const { league, mine, staged } of results) {
+  for (const { league, mine, staged, round } of results) {
     /*
      * A league that has not drafted has no lineup to price and never will for this week. Saying
      * so beats letting it fall through to the generic "no lineup set" — that reason is true of a
@@ -431,9 +461,13 @@ export async function buildWeeklyOutlook(
      * The second week of a two-week round is decided on the SUM, so the first week's lead is
      * added to my mean. Priced on this week alone, a semifinal led by 40 read as a coin flip.
      */
-    const winProbability = carried === 0
+    const fallback = carried === 0
       ? (iAmA ? mine.probA : 1 - mine.probA)
       : matchupWinProbability(withLead(me.distribution, carried), opponent.distribution);
+    // The round's chance where the round model could price it (always, in a second week; in a
+    // first week once next week's lineups are projected) — the number /playoffs and /matchup print.
+    const roundP = round === null ? null : iAmA ? round : 1 - round;
+    const winProbability = roundP ?? fallback;
     const scored = me.distribution.banked > 0 || opponent.distribution.banked > 0;
     const anyPlaying = [...me.starters, ...opponent.starters].some(s => s.gameState === 'in');
 
@@ -449,6 +483,7 @@ export async function buildWeeklyOutlook(
       status: statusFor(mine.remainingMinutes, scored, anyPlaying),
       stage: staged?.stage ?? REGULAR_STAGE,
       carried,
+      ...(roundP !== null ? { roundPriced: true } : {}),
       ...(staged?.earlier.length ? { earlier: staged.earlier } : {}),
     });
   }
@@ -511,6 +546,43 @@ export async function buildWeeklyOutlook(
     skipped,
     idle,
   };
+}
+
+/**
+ * P(side A of `mine` wins the ROUND) in a multi-week playoff round, from the round model, or null
+ * for a one-week game (whose chance is the matchup's own) or a round it cannot price yet.
+ *
+ * Earlier weeks are Sleeper's settled scores (stageOf read them), this week is the matchup priced
+ * above, and later weeks are the matchup model on those weeks' lineups, through the same
+ * 30-second window /playoffs prices them through.
+ */
+async function roundChance(
+  leagueId: string,
+  week: number,
+  staged: { stage: WeekStage; earlier: LegScore[] },
+  mine: MatchupMarket,
+  priced: MarketsResult,
+  myRosterId: number,
+  gamesFor: (week: number) => Promise<NflGamesResponse | null>,
+): Promise<number | null> {
+  const { stage } = staged;
+  if (stage.kind !== 'game' || stage.legs < 2 || stage.label === 'Playoff-week game') return null;
+  const weeks = Array.from({ length: stage.legs }, (_, i) => week - stage.leg + 1 + i);
+  const a = mine.a.rosterId;
+  const b = mine.b.rosterId;
+  const theirRosterId = a === myRosterId ? b : a;
+  // `earlier` is told from my side; the round model keys scores by roster.
+  const settled = new Map<string, number>();
+  for (const l of staged.earlier) {
+    settled.set(`${l.week}:${myRosterId}`, l.me);
+    settled.set(`${l.week}:${theirRosterId}`, l.them);
+  }
+  const markets = new Map<number, MarketsResult | null>([[week, priced]]);
+  await Promise.all(weeks.filter(w => w > week).map(async w => {
+    const g = await gamesFor(w);
+    markets.set(w, g?.ok ? await weekMarkets(leagueId, w, g).catch(() => null) : null);
+  }));
+  return pairRoundProbability({ weeks, currentWeek: week, settled, markets, a, b });
 }
 
 /** My side with a lead from earlier weeks added, for pricing a two-week round on the sum. */
