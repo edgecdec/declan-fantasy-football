@@ -4,6 +4,7 @@ import {
   clip, pts, renderCard, type StatusTone,
 } from '@/lib/betting/imageKit';
 import { avatarUrl, headshotUrl, teamLogoUrl } from '@/lib/betting/imageAssets';
+import type { RoundSideView, RoundStatus, RoundView, RoundWeekView } from '@/lib/betting/roundTypes';
 
 /**
  * The matchup as a picture, laid out like Sleeper's mobile matchup screen.
@@ -26,6 +27,11 @@ import { avatarUrl, headshotUrl, teamLogoUrl } from '@/lib/betting/imageAssets';
  *  - each side's best bench player, one row;
  *  - the biggest swing — the slot doing the most to decide it.
  *
+ * A playoff round over two weeks (`round`) is ONE matchup decided on the sum, so the duel, the bar
+ * and the line under it are the round's: points banked across both weeks, the projected two-week
+ * totals, a week-by-week split, and the round's win probability (the same number /playoffs prints).
+ * The rows below stay one week's lineups — the week the card is for, named in the header.
+ *
  * Pictures are fetched by the route (imageAssets.ts) and passed in as data URIs; any that are
  * missing draw initials, so the card renders the same with no network at all. Palette, type scale,
  * header and footer come from imageKit, shared with /markets, /luck and /schedules.
@@ -36,6 +42,8 @@ const ROW_H = 72;
 const BENCH_H = 64;
 const SWING_H = 50;
 const HEADER_H = 274;
+/** The week-by-week line a two-week round adds under each side's projection. */
+const SPLIT_H = 22;
 /** The win bar's band, dropped once the matchup is final. */
 const BAR_BAND_H = 38;
 /** Satori shrinks flex children to nothing unless told otherwise, so every column has a width. */
@@ -98,14 +106,26 @@ export type ImageSide = {
   bestBench?: ImageSlot | null;
 };
 
+export type ImageStatus = RoundStatus;
+
+export type ImageRoundWeek = RoundWeekView;
+export type ImageRoundSide = RoundSideView;
+/** A playoff round over more than one week, as matchupData's `round`. */
+export type ImageRound = RoundView;
+
 export type ImageMatchup = {
   league: { name: string };
   week: number;
-  status: 'not_started' | 'live' | 'between' | 'final';
+  /** The shown week's state. A multi-week round's own is `round.status`. */
+  status: ImageStatus;
   winProbability: number;
   me: ImageSide;
   opponent: ImageSide;
+  round?: ImageRound | null;
 };
+
+/** The state the header, the bar and the status line speak for: the round's, where there is one. */
+const overall = (m: ImageMatchup): ImageStatus => m.round?.status ?? m.status;
 
 /** Pictures by key (see matchupAssetUrls), as data URIs. A missing key draws the fallback. */
 export type ImageAssets = Record<string, string | null>;
@@ -275,7 +295,26 @@ export function liveSubLine(s: Pick<ImageSide, 'projected' | 'banked' | 'players
   return `proj ${pts(s.projected)} · ${s.playersRemaining} to play (+${pts(toCome)})`;
 }
 
-const STATUS: Record<ImageMatchup['status'], { text: string; tone: StatusTone }> = {
+/**
+ * A round's weeks in a line: "wk16 147.5 · wk17 proj 143.3", "wk16 120.6, 2 left · wk17 proj 136.8".
+ * A week still to come prints its projection, labelled, so it cannot be read as points scored.
+ */
+export function weekSplit(s: { weeks: Pick<ImageRoundWeek, 'week' | 'state' | 'banked' | 'projected' | 'playersRemaining'>[] }): string {
+  return s.weeks.map(w => {
+    if (w.state === 'final') return `wk${w.week} ${pts(w.banked)}`;
+    if (w.state === 'live') return `wk${w.week} ${pts(w.banked)}, ${w.playersRemaining} left`;
+    return `wk${w.week} proj ${pts(w.projected)}`;
+  }).join(' · ');
+}
+
+/** The header pill: "WEEK 16 · LIVE", or for a round "FINAL · WEEK 1 OF 2 · BETWEEN GAMES". */
+export function headerStatus(m: ImageMatchup): string {
+  const st = STATUS[overall(m)].text;
+  const r = m.round;
+  return r ? `${r.label.toUpperCase()} · WEEK ${r.leg} OF ${r.legs} · ${st}` : `WEEK ${m.week} · ${st}`;
+}
+
+const STATUS: Record<ImageStatus, { text: string; tone: StatusTone }> = {
   live: { text: 'LIVE', tone: 'live' },
   between: { text: 'BETWEEN GAMES', tone: 'upcoming' },
   not_started: { text: 'NOT STARTED', tone: 'upcoming' },
@@ -283,18 +322,22 @@ const STATUS: Record<ImageMatchup['status'], { text: string; tone: StatusTone }>
 };
 
 function Header({ m, assets }: { m: ImageMatchup; assets: ImageAssets }) {
-  const final = m.status === 'final';
-  const notStarted = m.status === 'not_started';
+  const final = overall(m) === 'final';
+  const notStarted = overall(m) === 'not_started';
   const half = (W - PAD_X * 2) / 2;
-  const won = (s: ImageSide, o: ImageSide) => final && s.banked > o.banked;
-  const sideBlock = (s: ImageSide, o: ImageSide, right: boolean, colour: string, key: string) => (
+  const r = m.round ?? null;
+  // The numbers in the duel: the round's over all its weeks where there is one, else the week's.
+  const total = (s: ImageSide, rs?: ImageRoundSide) => (rs ?? s);
+  const won = (s: ImageSide, o: ImageSide, rs?: ImageRoundSide, ro?: ImageRoundSide) =>
+    final && total(s, rs).banked > total(o, ro).banked;
+  const sideBlock = (s: ImageSide, o: ImageSide, right: boolean, colour: string, key: string, rs?: ImageRoundSide, ro?: ImageRoundSide) => (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: right ? 'flex-end' : 'flex-start', width: half, flexShrink: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', flexDirection: right ? 'row-reverse' : 'row' }}>
         <Avatar src={assets[key]} label={s.displayName} size={AVATAR} ring={colour} />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: right ? 'flex-end' : 'flex-start', margin: right ? '0 12px 0 0' : '0 0 0 12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', flexDirection: right ? 'row-reverse' : 'row' }}>
             <div style={{ fontSize: T.name, fontWeight: 700, color: C.text, whiteSpace: 'nowrap' }}>{clip(s.displayName, 16)}</div>
-            {won(s, o) ? (
+            {won(s, o, rs, ro) ? (
               <div style={{ display: 'flex', alignItems: 'center', height: 20, padding: '0 7px', borderRadius: 5, backgroundColor: C.good, color: C.bg, fontSize: 12, fontWeight: 700, margin: right ? '0 8px 0 0' : '0 0 0 8px' }}>WIN</div>
             ) : null}
           </div>
@@ -302,22 +345,26 @@ function Header({ m, assets }: { m: ImageMatchup; assets: ImageAssets }) {
         </div>
       </div>
       {/* Before kickoff the duel is projection against projection; 0.0 – 0.0 would say nothing. */}
-      <div style={{ fontSize: T.hero, fontWeight: 700, color: final && !won(s, o) ? C.muted : notStarted ? C.upcoming : C.text, marginTop: 10, lineHeight: 1 }}>
-        {pts(notStarted ? s.projected : s.banked)}
+      <div style={{ fontSize: T.hero, fontWeight: 700, color: final && !won(s, o, rs, ro) ? C.muted : notStarted ? C.upcoming : C.text, marginTop: 10, lineHeight: 1 }}>
+        {pts(notStarted ? total(s, rs).projected : total(s, rs).banked)}
       </div>
       <div style={{ fontSize: T.body, color: C.muted, marginTop: 6, whiteSpace: 'nowrap' }}>
-        {final ? 'final' : notStarted ? `projected · ${s.playersRemaining} to play` : liveSubLine(s)}
+        {final
+          ? (r ? `final · ${r.legs} weeks` : 'final')
+          : notStarted ? `projected · ${total(s, rs).playersRemaining} to play` : liveSubLine(total(s, rs))}
       </div>
+      {rs ? <div style={{ fontSize: T.micro, color: C.muted, marginTop: 4, whiteSpace: 'nowrap' }}>{clip(weekSplit(rs), 44)}</div> : null}
     </div>
   );
-  const status = STATUS[m.status];
+  const status = STATUS[overall(m)];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: headerHeight(final), flexShrink: 0, padding: `4px ${PAD_X}px 0`, borderBottom: `1px solid ${C.divider}` }}>
-      <HeaderStrip league={m.league.name} status={`WEEK ${m.week} · ${status.text}`} tone={status.tone} />
+    <div style={{ display: 'flex', flexDirection: 'column', height: headerHeight(m), flexShrink: 0, padding: `4px ${PAD_X}px 0`, borderBottom: `1px solid ${C.divider}` }}>
+      {/* A round's pill is long, so the league name gives way to it. */}
+      <HeaderStrip league={r ? clip(m.league.name, 28) : m.league.name} status={headerStatus(m)} tone={status.tone} />
       <div style={{ display: 'flex', marginTop: 10 }}>
-        {sideBlock(m.me, m.opponent, false, C.sideA, 'avatar:me')}
-        {sideBlock(m.opponent, m.me, true, C.sideB, 'avatar:opponent')}
+        {sideBlock(m.me, m.opponent, false, C.sideA, 'avatar:me', r?.me, r?.opponent)}
+        {sideBlock(m.opponent, m.me, true, C.sideB, 'avatar:opponent', r?.opponent, r?.me)}
       </div>
       {/* No meter once it is over: a decided bar restates the score above it. */}
       {final ? null : (
@@ -340,7 +387,9 @@ export function biggestSwing(rows: Row[], status: ImageMatchup['status']): { row
 }
 
 function SwingBand({ swing, m }: { swing: { row: Row; label: string }; m: ImageMatchup }) {
-  const { row, label } = swing;
+  const { row } = swing;
+  // In a round the rows are one week's, so the swing says which — shortened, to leave room for it.
+  const label = m.round ? `Wk${m.week} ${m.status === 'not_started' ? 'edge' : 'swing'}` : swing.label;
   const forMe = row.edge > 0;
   const who = forMe ? m.me.displayName : m.opponent.displayName;
   const colour = forMe ? C.sideA : C.sideB;
@@ -449,14 +498,14 @@ export async function renderMatchupPng(
   }
 }
 
-function headerHeight(final: boolean): number {
-  return final ? HEADER_H - BAR_BAND_H : HEADER_H;
+function headerHeight(m: ImageMatchup): number {
+  return (overall(m) === 'final' ? HEADER_H - BAR_BAND_H : HEADER_H) + (m.round ? SPLIT_H : 0);
 }
 
 /** The card's height for this matchup: header, a row per slot, the bench and swing bands if any. */
 export function matchupImageHeight(m: ImageMatchup, sort: 'slot' | 'edge' = 'slot'): number {
   const rows = buildRows(m, sort);
-  return headerHeight(m.status === 'final')
+  return headerHeight(m)
     + rows.length * ROW_H
     + (m.me.bestBench || m.opponent.bestBench ? BENCH_H : 0)
     + (biggestSwing(rows, m.status) ? SWING_H : 0)
@@ -473,6 +522,8 @@ export function matchupImageHeight(m: ImageMatchup, sort: 'slot' | 'edge' = 'slo
  * ---------------------------------------------------------------------------------------------- */
 
 const STATUS_LINE_H = 50;
+/** A round's status line carries a second line: the projection over all its weeks. */
+const ROUND_STATUS_LINE_H = 70;
 const TOP_N = 3;
 const TOP_ROW_H = 52;
 const BENCH_LINE_H = 42;
@@ -485,7 +536,8 @@ const TOP_PHOTO = 34;
  *  - live / between: who leads on points banked, and how many players are still to play;
  *  - final: who won, by how much.
  */
-export function summaryStatus(m: ImageMatchup): { text: string; side: 'me' | 'opponent' | null } {
+export function summaryStatus(m: ImageMatchup): { text: string; side: 'me' | 'opponent' | null; sub?: string } {
+  if (m.round) return roundSummaryStatus(m, m.round);
   const me = m.me.displayName;
   const them = m.opponent.displayName;
   if (m.status === 'not_started') {
@@ -502,6 +554,39 @@ export function summaryStatus(m: ImageMatchup): { text: string; side: 'me' | 'op
   const tail = left === 0 ? 'with everyone played' : `with ${left} to play`;
   if (Math.abs(d) < 0.05) return { text: `Tied at ${pts(m.me.banked)} ${tail}`, side: null };
   return { text: `${d > 0 ? me : them} leads by ${pts(Math.abs(d))} ${tail}`, side: d > 0 ? 'me' : 'opponent' };
+}
+
+/**
+ * The same line for a round over several weeks, in the round's terms — a lead is points banked over
+ * every week so far, and what is left is counted this week and next — with the projection over the
+ * whole round beneath it, since in week one of two the lead alone says little.
+ */
+export function roundSummaryStatus(m: ImageMatchup, r: ImageRound): { text: string; side: 'me' | 'opponent' | null; sub?: string } {
+  const me = m.me.displayName;
+  const them = m.opponent.displayName;
+  const over = r.legs === 2 ? 'over both weeks' : `over ${r.legs} weeks`;
+  const pd = r.me.projected - r.opponent.projected;
+  const projected = Math.abs(pd) < 0.05
+    ? `Projected dead even ${over}`
+    : `${pd > 0 ? me : them} projected to win by ${pts(Math.abs(pd))} ${over}`;
+  if (r.status === 'not_started') return { text: projected, side: Math.abs(pd) < 0.05 ? null : pd > 0 ? 'me' : 'opponent' };
+
+  const d = r.me.banked - r.opponent.banked;
+  if (r.status === 'final') {
+    if (Math.abs(d) < 0.005) return { text: `Tied at ${pts(r.me.banked)} ${over}`, side: null };
+    return { text: `${d > 0 ? me : them} won by ${pts(Math.abs(d))} ${over}`, side: d > 0 ? 'me' : 'opponent' };
+  }
+  const left = (pick: (w: ImageRoundWeek) => boolean) =>
+    [...r.me.weeks, ...r.opponent.weeks].filter(pick).reduce((s, w) => s + w.playersRemaining, 0);
+  const now = left(w => w.week === r.currentWeek);
+  const later = left(w => w.week > r.currentWeek);
+  const tail = now && later ? `${now} to play this week + ${later} next`
+    : now ? `${now} to play`
+      : later ? `${later} to play next week` : 'everyone played';
+  const lead = Math.abs(d) < 0.05
+    ? `Tied at ${pts(r.me.banked)} · ${tail}`
+    : `${d > 0 ? me : them} leads by ${pts(Math.abs(d))} · ${tail}`;
+  return { text: lead, side: Math.abs(d) < 0.05 ? null : d > 0 ? 'me' : 'opponent', sub: projected };
 }
 
 /**
@@ -567,14 +652,15 @@ export function renderMatchupSummaryImage(m: ImageMatchup, assets: ImageAssets =
   return renderCard(
     <div style={{ display: 'flex', flexDirection: 'column', width: W }}>
       <Header m={m} assets={assets} />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: STATUS_LINE_H, flexShrink: 0, borderBottom: `1px solid ${C.divider}`, fontSize: T.body + 1, fontWeight: 700, color: colour, whiteSpace: 'nowrap' }}>
-        {status.text}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: statusLineHeight(m), flexShrink: 0, borderBottom: `1px solid ${C.divider}`, whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: T.body + 1, fontWeight: 700, color: colour }}>{status.text}</div>
+        {status.sub ? <div style={{ fontSize: T.small, color: C.muted, marginTop: 4 }}>{status.sub}</div> : null}
       </div>
       {n > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', padding: `6px ${PAD_X}px`, borderBottom: `1px solid ${C.divider}` }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, color: C.dim }}>
-            <div>{m.status === 'not_started' ? 'TOP PROJECTED' : 'TOP PERFORMERS'}</div>
-            <div>{m.status === 'not_started' ? 'TOP PROJECTED' : 'TOP PERFORMERS'}</div>
+            <div>{topLabel(m)}</div>
+            <div>{topLabel(m)}</div>
           </div>
           {/* Two lists, not pairs: a rule down the middle so 21.7 and 30.4 do not read as a duel. */}
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -588,17 +674,27 @@ export function renderMatchupSummaryImage(m: ImageMatchup, assets: ImageAssets =
       ) : null}
       {swing ? <SwingBand swing={swing} m={m} /> : null}
       {m.me.bestBench || m.opponent.bestBench ? <BenchLine m={m} /> : null}
-      <Footer note="By slot / By edge for every player" />
+      <Footer note={m.round ? `By slot / By edge: week ${m.week} lineups` : 'By slot / By edge for every player'} />
     </div>,
     matchupSummaryHeight(m),
   );
 }
 
+/** The top-performers heading; in a round it names the week, since the lists are one week's. */
+function topLabel(m: ImageMatchup): string {
+  const base = m.status === 'not_started' ? 'TOP PROJECTED' : 'TOP PERFORMERS';
+  return m.round ? `${base} · WK ${m.week}` : base;
+}
+
+function statusLineHeight(m: ImageMatchup): number {
+  return summaryStatus(m).sub ? ROUND_STATUS_LINE_H : STATUS_LINE_H;
+}
+
 /** The summary card's height: header, status line, top performers, and the swing and bench lines if any. */
 export function matchupSummaryHeight(m: ImageMatchup): number {
   const n = Math.max(topPerformers(m.me, m.status).length, topPerformers(m.opponent, m.status).length);
-  return headerHeight(m.status === 'final')
-    + STATUS_LINE_H
+  return headerHeight(m)
+    + statusLineHeight(m)
     + (n > 0 ? 12 + 16 + n * TOP_ROW_H + 1 : 0)
     + (biggestSwing(buildRows(m, 'slot'), m.status) ? SWING_H : 0)
     + (m.me.bestBench || m.opponent.bestBench ? BENCH_LINE_H : 0)

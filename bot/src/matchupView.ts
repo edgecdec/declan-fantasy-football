@@ -31,8 +31,16 @@ const COLOUR = { winning: 0x57f287, losing: 0xed4245, even: 0x5865f2 } as const;
 const pts = (n: number) => n.toFixed(1);
 const signed = (n: number) => (n > 0 ? '+' : '') + n.toFixed(1);
 
+/** The embed title: the week, or for a multi-week round the round and its weeks. */
+export function matchupTitle(m: HeadToHead): string {
+  const r = m.round;
+  if (!r) return `${m.league.name} — week ${m.week}`;
+  return `${m.league.name} — ${r.label.toLowerCase()}, weeks ${r.weeks[0]}–${r.weeks[r.weeks.length - 1]}`;
+}
+
 /** The scoreboard: names, score, projection, the win meter, and who has players left. */
 export function renderMatchupSummary(m: HeadToHead): APIEmbed {
+  if (m.round) return renderRoundSummary(m, m.round);
   const { me, opponent: them } = m;
   const final = m.status === 'final';
   const p = m.winProbability;
@@ -57,10 +65,46 @@ export function renderMatchupSummary(m: HeadToHead): APIEmbed {
   ].filter((l): l is string => l !== null);
 
   return {
-    title: `${m.league.name} — week ${m.week}`,
+    title: matchupTitle(m),
     description: lines.join('\n'),
     color: final
       ? me.banked >= them.banked ? COLOUR.winning : COLOUR.losing
+      : p > 0.55 ? COLOUR.winning : p < 0.45 ? COLOUR.losing : COLOUR.even,
+  };
+}
+
+/** "wk16 147.5 · wk17 proj 143.3" — a side's round, week by week. */
+function weekSplit(s: NonNullable<HeadToHead['round']>['me']): string {
+  return s.weeks.map(w => (w.state === 'final'
+    ? `wk${w.week} ${pts(w.banked)}`
+    : w.state === 'live' ? `wk${w.week} ${pts(w.banked)}, ${w.playersRemaining} left` : `wk${w.week} proj ${pts(w.projected)}`)).join(' · ');
+}
+
+/**
+ * A two-week round as text: the score and projection over both weeks, each side's week-by-week
+ * split, and the round's chance — the number /playoffs prints for the same final.
+ */
+function renderRoundSummary(m: HeadToHead, r: NonNullable<HeadToHead['round']>): APIEmbed {
+  const { me, opponent: them } = m;
+  const final = r.status === 'final';
+  const p = m.winProbability;
+  const outcome = final
+    ? r.me.banked > r.opponent.banked ? `**${me.displayName}** won` : r.me.banked < r.opponent.banked ? `**${them.displayName}** won` : 'Tied'
+    : `${percent(p, 1)} – ${percent(1 - p, 1)} over both weeks`;
+  const lines = [
+    `**${me.displayName}** vs **${them.displayName}** · week ${r.leg} of ${r.legs}`,
+    `# ${pts(r.me.banked)} – ${pts(r.opponent.banked)}`,
+    final ? null : `proj **${pts(r.me.projected)}** – **${pts(r.opponent.projected)}** over both weeks`,
+    `-# ${me.displayName}: ${weekSplit(r.me)}`,
+    `-# ${them.displayName}: ${weekSplit(r.opponent)}`,
+    final ? outcome : `\`${meter(p)}\` ${outcome}`,
+    final ? null : `${r.me.playersRemaining} v ${r.opponent.playersRemaining} left to play · ${STATUS_LABEL[r.status]}`,
+  ].filter((l): l is string => l !== null);
+  return {
+    title: matchupTitle(m),
+    description: lines.join('\n'),
+    color: final
+      ? r.me.banked >= r.opponent.banked ? COLOUR.winning : COLOUR.losing
       : p > 0.55 ? COLOUR.winning : p < 0.45 ? COLOUR.losing : COLOUR.even,
   };
 }

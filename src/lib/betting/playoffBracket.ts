@@ -109,6 +109,14 @@ export type BracketSimInput = {
   live: Map<number, LiveWeekScore>;
   /** Per-week mean for each team, from the season model. */
   means: Map<number, number>;
+  /**
+   * P(a beats b) in the CURRENT round, from the round model (playoffRound.ts: every week of the
+   * round, settled, live and to come), or null to simulate that match from `actual`/`live`. A match
+   * it prices is decided at exactly that probability, and reaching the next round (or the title, in
+   * a final) is reported as that probability rather than a simulated estimate of it — so /matchup,
+   * which prints the same function's answer, and /playoffs cannot differ in the last digit.
+   */
+  roundOdds?: (a: number, b: number) => number | null;
   sims: number;
   seed?: number;
 };
@@ -169,6 +177,9 @@ export function simulateBracketLive(input: BracketSimInput): BracketSimResult {
   const reach = new Map<number, number[]>([...teams].map(t => [t, new Array<number>(rounds).fill(0)]));
   const titles = new Map<number, number>([...teams].map(t => [t, 0]));
 
+  const exact = (a: number, b: number): number | null => input.roundOdds?.(a, b) ?? null;
+  const exactByMatch = new Map<number, { a: number; b: number; p: number }>();
+
   /** One team's score for a whole round: banked weeks, the live week, and draws for the rest. */
   const roundScore = (id: number, r: number): number => {
     let total = 0;
@@ -200,6 +211,14 @@ export function simulateBracketLive(input: BracketSimInput): BracketSimResult {
         if (m.w !== null && m.w !== undefined) {
           w = m.w;
           l = m.l ?? (w === a ? b : a);
+        } else if (a !== null && b !== null && r === currentRound && exact(a, b) !== null) {
+          // The round in play, at the round model's probability.
+          let hit = exactByMatch.get(m.m);
+          if (!hit || hit.a !== a || hit.b !== b) {
+            hit = { a, b, p: exact(a, b)! };
+            exactByMatch.set(m.m, hit);
+          }
+          [w, l] = rng() < hit.p ? [a, b] : [b, a];
         } else if (a !== null && b !== null) {
           // A tie on points goes to the better seed.
           const sa = roundScore(a, r);
@@ -216,16 +235,26 @@ export function simulateBracketLive(input: BracketSimInput): BracketSimResult {
     }
   }
 
-  return {
-    rounds,
-    currentRound,
-    champion,
-    teams: [...teams].map(id => ({
-      rosterId: id,
-      reach: reach.get(id)!.map(c => c / input.sims),
-      title: (titles.get(id) ?? 0) / input.sims,
-    })),
-  };
+  const out = [...teams].map(id => ({
+    rosterId: id,
+    reach: reach.get(id)!.map(c => c / input.sims),
+    title: (titles.get(id) ?? 0) / input.sims,
+  }));
+  /*
+   * The current round's matches are known exactly, so report them exactly: winning one is reaching
+   * the next round, or the title when it is the final. The simulation only estimates that number
+   * (to about ±0.35 points at 20,000 sims), and an estimate would let the round's own odds and these
+   * differ in the last digit shown.
+   */
+  for (const { a, b, p } of exactByMatch.values()) {
+    for (const [id, q] of [[a, p], [b, 1 - p]] as const) {
+      const t = out.find(x => x.rosterId === id);
+      if (!t) continue;
+      if (currentRound < rounds) t.reach[currentRound] = q;
+      else t.title = q;
+    }
+  }
+  return { rounds, currentRound, champion, teams: out };
 }
 
 /**

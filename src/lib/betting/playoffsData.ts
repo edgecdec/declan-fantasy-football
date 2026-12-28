@@ -8,7 +8,10 @@ import { playoffStatus, type BracketResponse, type LadderRow, type PlayoffsBody 
 import { computeGuillotine, isGuillotineLeague } from '@/lib/betting/guillotineData';
 import { bracketByes, bracketRounds, effectiveWeekMean, simulateSeason } from '@/lib/betting/seasonSim';
 import { loadSeasonState, type LiveWeek } from '@/lib/betting/seasonState';
-import { buildMatchupMarkets } from '@/services/betting/matchupMarkets';
+import {
+  buildRoundSides, pairsFromRows, roundPairs, roundProbability, weekMarkets, type RoundSide,
+} from '@/lib/betting/playoffRound';
+import type { MarketsResult } from '@/services/betting/matchupMarkets';
 
 /**
  * Playoff odds for ANY Sleeper league, for the bot's /playoffs.
@@ -35,8 +38,27 @@ const SEED = 20260904;
 /** A league whose bracket is decided: the refusal still carries how far every roster got. */
 export type FinishedPlayoffs = { league: { leagueId: string; name: string; season: string }; ladder: LadderRow[] };
 
+/**
+ * The bracket's current round as the round model priced it — every pairing that holds for the whole
+ * round, week by week — for /matchup to print. Not part of the JSON body: it carries the matchup
+ * model's lineups, which /playoffs never shows.
+ */
+export type CurrentRound = {
+  round: number;
+  rounds: number;
+  /** The round's weeks, and Sleeper's current week. */
+  weeks: number[];
+  currentWeek: number;
+  sides: Map<number, RoundSide>;
+  pairs: [number, number][];
+  /** The matchup model for the current week and each later week of the round. */
+  markets: Map<number, MarketsResult | null>;
+  /** P(a beats b) this round — the very function the bracket simulation was given. */
+  odds: (a: number, b: number) => number | null;
+};
+
 export type PlayoffsLoad =
-  | { status: 200; body: PlayoffsBody }
+  | { status: 200; body: PlayoffsBody; round?: CurrentRound }
   | { status: 400 | 404 | 409 | 422 | 502; body: { ok: false; error: string; finished?: FinishedPlayoffs } };
 
 const SLEEPER_BASE = 'https://api.sleeper.app/v1';
@@ -86,7 +108,8 @@ async function computePlayoffs(leagueId: string): Promise<PlayoffsLoad> {
       .then(r => (r.ok ? (r.json() as Promise<{ season?: string }>) : null))
       .catch(() => null);
     games = await loadGames(league?.season ?? '', week);
-    const priced = games?.ok ? await buildMatchupMarkets(leagueId, week, games).catch(() => null) : null;
+    // Through the shared 30-second window, so /matchup reads the same lineups this priced.
+    const priced = games?.ok ? await weekMarkets(leagueId, week, games).catch(() => null) : null;
     const markets = priced?.markets ?? [];
     return {
       sides: markets.flatMap(m => [m.a, m.b].map(side => ({
@@ -256,15 +279,27 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
   const roundType = league.settings.playoff_round_type ?? 0;
   const weeks = roundWeeks(playoffWeekStart, roundType, rounds);
 
-  // Banked playoff weeks, for finished parts of a round and the results lines.
-  const done = Array.from({ length: Math.max(0, currentWeek - playoffWeekStart) }, (_, i) => playoffWeekStart + i);
+  // Banked playoff weeks, for finished parts of a round and the results lines. The current round's
+  // later weeks too, for who plays whom in them.
+  const thisRoundWeeks = weeks[currentRound - 1] ?? [];
+  const lastWeek = Math.max(currentWeek - 1, ...thisRoundWeeks);
+  const done = Array.from({ length: Math.max(0, lastWeek - playoffWeekStart + 1) }, (_, i) => playoffWeekStart + i);
+  type Row = { roster_id: number; matchup_id: number | null; points: number | null; custom_points?: number | null };
   const rows = await Promise.all(done.map(wk =>
     fetch(`${SLEEPER_BASE}/league/${leagueId}/matchups/${wk}`, { cache: 'no-store' })
-      .then(r => (r.ok ? (r.json() as Promise<{ roster_id: number; points: number | null }[]>) : []))
-      .catch(() => [] as { roster_id: number; points: number | null }[]),
+      .then(r => (r.ok ? (r.json() as Promise<Row[]>) : []))
+      .catch(() => [] as Row[]),
   ));
+  const rowsOf = (wk: number) => rows[done.indexOf(wk)] ?? [];
   const actual = new Map<string, number>();
-  done.forEach((wk, i) => { for (const r of rows[i] ?? []) if (r.points != null) actual.set(`${wk}:${r.roster_id}`, r.points); });
+  done.forEach((wk, i) => {
+    if (wk >= currentWeek) return;
+    // A commissioner's correction, where there is one, is the score that counts.
+    for (const r of rows[i] ?? []) {
+      const pts = r.custom_points ?? r.points;
+      if (pts != null) actual.set(`${wk}:${r.roster_id}`, pts);
+    }
+  });
 
   // The live week, for teams the matchup model priced this week.
   const pricedNow = new Set(st.currentWeekPairs.flat());
@@ -283,6 +318,32 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
   );
   const reseed = (league.settings.playoff_seed_type ?? 0) === 1;
 
+  /*
+   * The current round as one matchup over all of its weeks (playoffRound.ts): what /matchup prints,
+   * and what the simulation decides this round's matches on. Every pairing that holds across the
+   * round's weeks is priced — placement games too — so /matchup has a number for each of them.
+   */
+  const means = new Map(st.teams.map(t => [t.rosterId, effectiveWeekMean(t)]));
+  const markets = new Map<number, MarketsResult | null>();
+  for (const wk of thisRoundWeeks.filter(w => w >= currentWeek)) {
+    const g = await loadGames(league.season, wk);
+    markets.set(wk, g?.ok ? await weekMarkets(leagueId, wk, g).catch(() => null) : null);
+  }
+  const pairs = roundPairs(thisRoundWeeks.map(wk => {
+    const priced = markets.get(wk)?.markets;
+    return priced?.length ? priced.map(m => [m.a.rosterId, m.b.rosterId] as [number, number]) : pairsFromRows(rowsOf(wk));
+  }));
+  const sides = buildRoundSides({
+    weeks: thisRoundWeeks, currentWeek, settled: actual, markets, pairs, seasonMean: id => means.get(id) ?? null,
+  });
+  const paired = new Set(pairs.map(([a, b]) => `${a}:${b}`));
+  const odds = (a: number, b: number): number | null => {
+    const x = sides.get(a);
+    const y = sides.get(b);
+    if (!x || !y || !(paired.has(`${a}:${b}`) || paired.has(`${b}:${a}`))) return null;
+    return roundProbability(x, y, (seeds.get(a) ?? 99) < (seeds.get(b) ?? 99));
+  };
+
   const sim = simulateBracketLive({
     bracket,
     seeds,
@@ -291,7 +352,8 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
     currentWeek,
     actual,
     live,
-    means: new Map(st.teams.map(t => [t.rosterId, effectiveWeekMean(t)])),
+    means,
+    roundOdds: odds,
     sims: PLAYOFF_SIMS,
     seed: SEED,
   });
@@ -307,6 +369,8 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
   const roundPointsOf = (id: number): number | null => {
     const wks = weeks[currentRound - 1] ?? [];
     if (!wks.some(wk => wk <= currentWeek)) return null;
+    const side = sides.get(id);
+    if (side) return side.banked;
     let total = 0;
     for (const wk of wks) {
       if (wk < currentWeek) total += actual.get(`${wk}:${id}`) ?? 0;
@@ -314,6 +378,7 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
     }
     return total;
   };
+  const roundProjectedOf = (id: number): number | null => sides.get(id)?.mean ?? null;
 
   const teamRows = sim.teams
     .filter(t => !eliminated.has(t.rosterId))
@@ -332,6 +397,8 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
         opponent,
         roundPoints: match ? roundPointsOf(t.rosterId) : null,
         opponentPoints: match && oppId !== null ? roundPointsOf(oppId) : null,
+        roundProjected: match ? roundProjectedOf(t.rosterId) : null,
+        opponentProjected: match && oppId !== null ? roundProjectedOf(oppId) : null,
         reach: columns.map(c => t.reach[c.round - 1] ?? 0),
         sure: columns.map(c => known.get(c.round)?.has(t.rosterId) === true),
         title: t.title,
@@ -357,6 +424,7 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
     playoffWeekStart,
     rounds,
     currentRound,
+    roundWeeks: thisRoundWeeks,
     roundLength: roundLengthText(roundType),
     reseed,
     sims: PLAYOFF_SIMS,
@@ -372,7 +440,11 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
     })),
     ladder,
   };
-  return { status: 200, body };
+  return {
+    status: 200,
+    body,
+    round: { round: currentRound, rounds, weeks: thisRoundWeeks, currentWeek, sides, pairs, markets, odds },
+  };
 }
 
 /** The refusal once the final is decided, naming the champion when Sleeper has one. */

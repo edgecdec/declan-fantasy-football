@@ -21,6 +21,10 @@ const RESULTS_HEAD_H = 34;
 const RESULT_H = 28;
 const NAME_W = 300;
 const REC_W = 64;
+/** A percentage column needs no more than this; anything over goes to the name, for the matchup line. */
+const MAX_COL_W = 130;
+/** Characters of the matchup line per pixel of name column, at T.micro. */
+const CHAR_PX = 7.4;
 
 const rgba = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16);
@@ -29,13 +33,29 @@ const rgba = (hex: string, a: number) => {
 const NEGLIGIBLE = 0.005;
 const cellTint = (p: number) => (p < NEGLIGIBLE ? 'transparent' : rgba(C.good, 0.08 + 0.55 * Math.min(1, p)));
 
-/** The line under a team's name: its matchup this round, and the round's points once it has started. */
-export function matchupLine(t: BracketTeam, roundLabel: string): string {
+/**
+ * The line under a team's name: its matchup this round, the round's points once it has started, and
+ * in a round of more than one week the projected totals over all of it — the numbers its chance is
+ * priced on. Only the opponent's name is cut to fit `max`, so the score always shows whole.
+ */
+export function matchupLine(t: BracketTeam, roundLabel: string, max = 34, multiWeek = false): string {
   if (t.opponent === null) return `${roundLabel.toLowerCase()} bye`;
   // A score only once someone has one: before kickoff "0.0–0.0" says nothing.
   const started = t.roundPoints !== null && t.opponentPoints !== null && t.roundPoints + t.opponentPoints > 0;
   const score = started ? ` · ${pts(t.roundPoints!)}–${pts(t.opponentPoints!)}` : '';
-  return `${roundLabel.toLowerCase()} vs ${t.opponent}${score}`;
+  const projected = multiWeek && t.roundProjected != null && t.opponentProjected != null
+    ? ` · proj ${pts(t.roundProjected)}–${pts(t.opponentProjected)}`
+    : '';
+  const head = `${roundLabel.toLowerCase()} vs `;
+  const room = Math.max(8, max - head.length - score.length - projected.length);
+  return `${head}${clip(t.opponent, room)}${score}${projected}`;
+}
+
+/** "WEEK 1 OF 2" while a multi-week round is on, else nothing. */
+export function roundLegText(data: Pick<BracketResponse, 'roundWeeks' | 'currentWeek'>): string | null {
+  const wks = data.roundWeeks ?? [];
+  const leg = wks.indexOf(data.currentWeek) + 1;
+  return wks.length > 1 && leg > 0 ? `WEEK ${leg} OF ${wks.length}` : null;
 }
 
 /** Column values, with a round already reached (or a bye into it) printed as the fact it is. */
@@ -60,8 +80,14 @@ export function currentRoundLabel(data: Pick<BracketResponse, 'rounds' | 'curren
 
 export function renderBracketImage(data: BracketResponse): ImageResponse {
   const labels = [...data.columns.map(c => c.label), 'TITLE'];
-  const cw = Math.floor((INNER_W - NAME_W - REC_W) / labels.length);
+  // With only a column or two (the final, the semis) the name takes the spare width, so the
+  // matchup line — score, and over a two-week round its projection — fits without being cut.
+  const nameW = Math.max(NAME_W, INNER_W - REC_W - labels.length * MAX_COL_W);
+  const cw = Math.floor((INNER_W - nameW - REC_W) / labels.length);
   const round = currentRoundLabel(data);
+  const leg = roundLegText(data);
+  const multiWeek = (data.roundWeeks?.length ?? 0) > 1;
+  const lineMax = Math.floor((nameW - 30) / CHAR_PX);
 
   // A real element, not a fragment: satori renders only the first child of a fragment root.
   return renderCard(
@@ -76,13 +102,13 @@ export function renderBracketImage(data: BracketResponse): ImageResponse {
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', height: COLS_H, padding: `0 ${PAD_X}px`, fontSize: T.micro, fontWeight: 700, color: C.dim, borderTop: `1px solid ${C.divider}` }}>
-        <div style={{ display: 'flex', width: NAME_W, flexShrink: 0, paddingLeft: 30 }}>{`STILL ALIVE · ${round.toUpperCase()}`}</div>
+        <div style={{ display: 'flex', width: nameW, flexShrink: 0, paddingLeft: 30 }}>{`STILL ALIVE · ${round.toUpperCase()}${leg ? ` · ${leg}` : ''}`}</div>
         <div style={{ display: 'flex', width: REC_W, flexShrink: 0, justifyContent: 'center' }}>REC</div>
         {labels.map(l => <div key={l} style={{ display: 'flex', width: cw, flexShrink: 0, justifyContent: 'center' }}>{l}</div>)}
       </div>
       {data.teams.map((t, i) => (
         <div key={t.rosterId} style={{ display: 'flex', alignItems: 'center', height: ROW_H, flexShrink: 0, padding: `0 ${PAD_X}px`, backgroundColor: i % 2 ? C.rowAlt : C.row, borderBottom: `1px solid ${C.divider}` }}>
-          <div style={{ display: 'flex', alignItems: 'center', width: NAME_W, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', width: nameW, flexShrink: 0 }}>
             <div style={{ display: 'flex', width: 30, fontSize: T.micro, fontWeight: 700, color: C.dim }}>{`#${t.seed}`}</div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', alignItems: 'center' }}>
@@ -91,7 +117,7 @@ export function renderBracketImage(data: BracketResponse): ImageResponse {
                   <div style={{ display: 'flex', alignItems: 'center', height: 20, padding: '0 6px', marginLeft: 8, borderRadius: 5, backgroundColor: C.good, color: C.bg, fontSize: 12, fontWeight: 700 }}>BYE</div>
                 ) : null}
               </div>
-              <div style={{ fontSize: T.micro, color: C.muted, marginTop: 2, whiteSpace: 'nowrap' }}>{clip(matchupLine(t, round), 34)}</div>
+              <div style={{ fontSize: T.micro, color: C.muted, marginTop: 2, whiteSpace: 'nowrap' }}>{matchupLine(t, round, lineMax, multiWeek)}</div>
             </div>
           </div>
           <div style={{ display: 'flex', width: REC_W, flexShrink: 0, justifyContent: 'center', fontSize: T.body, fontWeight: 700, color: C.text }}>{recordText(t)}</div>
@@ -119,8 +145,8 @@ export function renderBracketImage(data: BracketResponse): ImageResponse {
         </div>
       ) : null}
       <Footer
-        left={<div>{`${data.sims.toLocaleString('en-US')} sims · banked weeks + live week + season model`}</div>}
-        note="eliminated teams not shown"
+        left={<div>{`${data.sims.toLocaleString('en-US')} sims · round: lineups${multiWeek ? ' (2 wks)' : ''}${data.columns.length ? ' · later: season model' : ''}`}</div>}
+        note="eliminated not shown"
       />
     </div>,
     bracketImageHeight(data),

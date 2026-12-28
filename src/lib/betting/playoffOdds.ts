@@ -159,6 +159,9 @@ export type BracketTeam = {
   /** This round's points so far (banked weeks plus the live week), when it has started. */
   roundPoints: number | null;
   opponentPoints: number | null;
+  /** This round's expected final, summed over all its weeks (playoffRound.ts), when it was priced. */
+  roundProjected?: number | null;
+  opponentProjected?: number | null;
   /** P(alive in each later round), in `columns` order, then the title. */
   reach: number[];
   /** Per `columns` entry: already in that round, or through to it on a bye — a fact, not a draw. */
@@ -174,6 +177,8 @@ export type BracketResponse = {
   playoffWeekStart: number;
   rounds: number;
   currentRound: number;
+  /** The current round's weeks: [16, 17] for a two-week final. */
+  roundWeeks?: number[];
   /** "two-week rounds" etc. */
   roundLength: string;
   reseed: boolean;

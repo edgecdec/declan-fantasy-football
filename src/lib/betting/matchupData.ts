@@ -1,5 +1,8 @@
 import { findAccountByDiscordId } from '@/lib/betting/accounts';
-import { buildMatchupMarkets, type MarketSide } from '@/services/betting/matchupMarkets';
+import { roundFor, weekMarkets } from '@/lib/betting/playoffRound';
+import { loadPlayoffs } from '@/lib/betting/playoffsData';
+import type { MarketSide } from '@/services/betting/matchupMarkets';
+import { classifyWeek } from '@/services/week/playoffStage';
 import { statusFor } from '@/services/week/weeklyOutlook';
 import { loadSurvival } from '@/services/week/survival';
 import { SleeperService } from '@/services/sleeper/sleeperService';
@@ -23,6 +26,12 @@ import {
  *
  * A player who is not in the league is a 404 with error `not_in_league`, which the bot reads as
  * "try the next league in this channel" rather than as a failure.
+ *
+ * A playoff round that spans two weeks (playoff_round_type 1 or 2) is decided on the sum, so it is
+ * shown as one matchup: the response carries `round` — both weeks, banked, live and to come — and
+ * `winProbability` is the ROUND's, read from the same priced round /playoffs simulates its current
+ * round on (loadPlayoffs → CurrentRound). That is what makes the two commands agree: not a second
+ * model kept in step, the same numbers. The lineup shown is still one week's, the requested one.
  */
 export type MatchupLoad = { status: number; body: Record<string, unknown> };
 
@@ -76,7 +85,8 @@ export async function loadMatchup(params: URLSearchParams): Promise<MatchupLoad>
     return { status: 200, body: { ...base, displayName: ownName, headToHead: false, survival } };
   }
 
-  const priced = await buildMatchupMarkets(leagueId, week, games);
+  const round = await multiWeekRound(league, week, rosterId, games);
+  const priced = round?.display ?? await weekMarkets(leagueId, week, games);
   const market = priced?.markets.find(m => m.a.rosterId === rosterId || m.b.rosterId === rosterId);
 
   if (!market) {
@@ -90,6 +100,10 @@ export async function loadMatchup(params: URLSearchParams): Promise<MatchupLoad>
   const them = iAmA ? market.b : market.a;
   const scored = me.distribution.banked > 0 || them.distribution.banked > 0;
   const anyPlaying = [...me.starters, ...them.starters].some(s => s.gameState === 'in');
+  const weekStatus = statusFor(market.remainingMinutes, scored, anyPlaying);
+
+  // In a two-week round the number that matters is the round's, from the round model /playoffs uses.
+  const roundP = round && round.opponentId === them.rosterId ? round.p : null;
 
   return {
     status: 200,
@@ -98,13 +112,46 @@ export async function loadMatchup(params: URLSearchParams): Promise<MatchupLoad>
       displayName: me.displayName,
       headToHead: true,
       // The model's probability, unclamped — the same one the page shows, not the betting price.
-      winProbability: iAmA ? market.probA : 1 - market.probA,
+      winProbability: roundP ?? (iAmA ? market.probA : 1 - market.probA),
       remainingMinutes: market.remainingMinutes,
-      status: statusFor(market.remainingMinutes, scored, anyPlaying),
+      // The shown week's state; a two-week round's own is `round.status`.
+      status: weekStatus,
       me: side(me, games),
       opponent: side(them, games),
+      ...(round && roundP !== null ? { round: round.view } : {}),
     },
   };
+}
+
+type LeagueHead = { league_id: string; season: string; settings: { playoff_week_start?: number; playoff_round_type?: number; [key: string]: unknown } };
+
+/**
+ * This roster's multi-week playoff round, if the week asked for is in one — the current round
+ * /playoffs priced — with the matchup model for the week to show. Null for everything else (the
+ * regular season, one-week rounds, a round already over), which keeps the one-week path as it was.
+ */
+async function multiWeekRound(league: LeagueHead, week: number, rosterId: number, games: NflGamesResponse) {
+  const start = Number(league.settings?.playoff_week_start ?? 0);
+  const roundType = Number(league.settings?.playoff_round_type ?? 0);
+  if (!start || week < start || roundType === 0) return null;
+
+  const po = await loadPlayoffs(league.league_id).catch(() => null);
+  if (!po || po.status !== 200 || !po.round) return null;
+  const round = po.round;
+  if (round.weeks.length < 2 || !round.weeks.includes(week)) return null;
+
+  const [winners, losers] = await Promise.all([
+    SleeperService.getWinnersBracket(league.league_id).catch(() => null),
+    SleeperService.getLosersBracket(league.league_id).catch(() => null),
+  ]);
+  const stage = classifyWeek({ settings: league.settings, week, rosterId, winners, losers, hasGame: true });
+  const picked = roundFor(round, rosterId, week, stage.kind === 'game' ? stage.label : 'Playoffs');
+  if (!picked) return null;
+
+  // The week shown: the very markets the round was priced on where it has them (this week and
+  // later), the matchup model through the same 30-second window for an earlier week.
+  const display = round.markets.get(week) ?? await weekMarkets(league.league_id, week, games).catch(() => null);
+  return { ...picked, display };
 }
 
 /**

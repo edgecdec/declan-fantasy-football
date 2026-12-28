@@ -96,7 +96,8 @@ export function renderBracketText(data: BracketResponse): APIEmbed {
     footer: {
       text:
         `${data.roundLength}${data.reseed ? ', re-seeded each round' : ''} · ^ bye this round`
-        + ` · ${data.sims.toLocaleString('en-US')} sims of the rest of the bracket from banked weeks, the live week and the season model`,
+        + ` · ${data.sims.toLocaleString('en-US')} sims: this round from the lineups`
+        + `${(data.roundWeeks?.length ?? 0) > 1 ? ' over both weeks' : ''}, later rounds from the season model`,
     },
   };
 }

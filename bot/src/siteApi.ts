@@ -1,4 +1,5 @@
 import type { BotMarket, BotMarketsResponse } from '@/lib/betting/botMarkets';
+import type { RoundView } from '@/lib/betting/roundTypes';
 import type { Survival } from '@/services/week/survivalTypes';
 import type { LuckSort, LuckTeam } from '@/lib/betting/luckSort';
 import type { ScheduleSwapResponse } from '@/lib/betting/scheduleSwap';
@@ -298,9 +299,15 @@ export type MatchupResponse = {
       headToHead: true;
       winProbability: number;
       remainingMinutes: number;
+      /** The shown week's state; a multi-week round's own is `round.status`. */
       status: 'not_started' | 'live' | 'between' | 'final';
       me: MatchupSide;
       opponent: MatchupSide;
+      /**
+       * A playoff round over two weeks, decided on the sum. When present, `winProbability` is the
+       * round's (the number /playoffs prints) and `me` / `opponent` are the shown week's lineups.
+       */
+      round?: RoundView;
     }
 );
 

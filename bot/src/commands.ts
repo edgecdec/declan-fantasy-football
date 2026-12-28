@@ -2053,6 +2053,16 @@ async function matchupMessage(
       new ButtonBuilder().setCustomId(id('sum')).setLabel('Hide details').setStyle(ButtonStyle.Secondary),
     );
   }
+  // A two-week round: the other week's lineups, same view. The round's numbers do not change.
+  const other = m.round?.weeks.find(w => w !== m.week);
+  if (other !== undefined) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId(matchupButtonId(m.league.leagueId, m.rosterId, other, view))
+        .setLabel(`Week ${other} lineups`)
+        .setStyle(ButtonStyle.Secondary),
+    );
+  }
   return { embeds, components: [row], files, attachments: [], allowedMentions: { parse: [] } };
 }
 
