@@ -66,6 +66,9 @@ export function sumWeeks(rosterId: number, weeks: RoundWeek[]): RoundSide {
   };
 }
 
+/** Scores closer than this are level: Sleeper scores to the hundredth. */
+export const TIE_POINTS = 0.005;
+
 /**
  * P(a wins the round): the matchup model's own normal approximation, on the round's sums.
  *
@@ -73,7 +76,11 @@ export function sumWeeks(rosterId: number, weeks: RoundWeek[]): RoundSide {
  * through). Without it a settled tie reads 50%, as a regular-season matchup does.
  */
 export function roundProbability(a: RoundSide, b: RoundSide, aWinsTie?: boolean): number {
-  if (aWinsTie !== undefined && a.variance + b.variance <= 0 && a.mean === b.mean) return aWinsTie ? 1 : 0;
+  // Level to the hundredth, Sleeper's precision — not float-equal: two weeks summed in a different
+  // order differ in the 14th digit, and that would otherwise decide the title.
+  if (a.variance + b.variance <= 0 && Math.abs(a.mean - b.mean) < TIE_POINTS) {
+    return aWinsTie === undefined ? 0.5 : aWinsTie ? 1 : 0;
+  }
   return winProbability(
     { mean: a.mean, variance: a.variance, banked: a.banked, remaining: a.mean - a.banked },
     { mean: b.mean, variance: b.variance, banked: b.banked, remaining: b.mean - b.banked },
@@ -123,12 +130,13 @@ export function buildRoundSides(input: RoundInput): Map<number, RoundSide> {
       const unpriced = !d || (wk > input.currentWeek && season !== null && d.mean < season * UNPRICED_SHARE);
       if (unpriced) {
         const mean = season ?? d?.mean ?? 0;
-        return { week: wk, state: 'upcoming', banked: 0, mean, variance: TEAM_WEEK_SD * TEAM_WEEK_SD, playersRemaining: 0, source: 'season' };
+        return { week: wk, state: 'upcoming', banked: 0, mean, variance: TEAM_WEEK_SD * TEAM_WEEK_SD, playersRemaining: found?.side.playersRemaining ?? 0, source: 'season' };
       }
       const remaining = found!.side.playersRemaining;
       const state: RoundWeekState = remaining === 0 || found!.minutes === 0
         ? 'final'
-        : d.banked > 0 || found!.side.starters.some(s => s.gameState !== 'pre') ? 'live' : 'upcoming';
+        // 'unknown' (an empty slot, a free agent) says nothing about whether the week has begun.
+        : d.banked > 0 || found!.side.starters.some(s => s.gameState === 'in' || s.gameState === 'post') ? 'live' : 'upcoming';
       return { week: wk, state, banked: d.banked, mean: d.mean, variance: d.variance, playersRemaining: remaining, source: 'lineup' };
     });
     sides.set(id, sumWeeks(id, weeks));

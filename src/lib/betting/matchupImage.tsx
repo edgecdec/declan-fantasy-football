@@ -4,7 +4,7 @@ import {
   clip, pts, renderCard, type StatusTone,
 } from '@/lib/betting/imageKit';
 import { avatarUrl, headshotUrl, teamLogoUrl } from '@/lib/betting/imageAssets';
-import type { RoundSideView, RoundStatus, RoundView, RoundWeekView } from '@/lib/betting/roundTypes';
+import { roundWinner, type RoundSideView, type RoundStatus, type RoundView, type RoundWeekView } from '@/lib/betting/roundTypes';
 
 /**
  * The matchup as a picture, laid out like Sleeper's mobile matchup screen.
@@ -328,8 +328,11 @@ function Header({ m, assets }: { m: ImageMatchup; assets: ImageAssets }) {
   const r = m.round ?? null;
   // The numbers in the duel: the round's over all its weeks where there is one, else the week's.
   const total = (s: ImageSide, rs?: ImageRoundSide) => (rs ?? s);
-  const won = (s: ImageSide, o: ImageSide, rs?: ImageRoundSide, ro?: ImageRoundSide) =>
-    final && total(s, rs).banked > total(o, ro).banked;
+  const won = (s: ImageSide, o: ImageSide, rs?: ImageRoundSide, ro?: ImageRoundSide) => {
+    if (!final) return false;
+    if (!r) return s.banked > o.banked;
+    return roundWinner(r, m.winProbability) === (s === m.me ? 'me' : 'opponent');
+  };
   const sideBlock = (s: ImageSide, o: ImageSide, right: boolean, colour: string, key: string, rs?: ImageRoundSide, ro?: ImageRoundSide) => (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: right ? 'flex-end' : 'flex-start', width: half, flexShrink: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', flexDirection: right ? 'row-reverse' : 'row' }}>
@@ -360,8 +363,13 @@ function Header({ m, assets }: { m: ImageMatchup; assets: ImageAssets }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: headerHeight(m), flexShrink: 0, padding: `4px ${PAD_X}px 0`, borderBottom: `1px solid ${C.divider}` }}>
-      {/* A round's pill is long, so the league name gives way to it. */}
-      <HeaderStrip league={r ? clip(m.league.name, 28) : m.league.name} status={headerStatus(m)} tone={status.tone} />
+      {/* A round's pill is long ("CONSOLATION BRACKET FINAL · WEEK 1 OF 2 · …"), so the league name
+          gives way to it: about 9px a character of pill against 8 of name, measured. */}
+      <HeaderStrip
+        league={r ? clip(m.league.name, Math.max(12, Math.floor((W - PAD_X * 2 - 40 - headerStatus(m).length * 9) / 8))) : m.league.name}
+        status={headerStatus(m)}
+        tone={status.tone}
+      />
       <div style={{ display: 'flex', marginTop: 10 }}>
         {sideBlock(m.me, m.opponent, false, C.sideA, 'avatar:me', r?.me, r?.opponent)}
         {sideBlock(m.opponent, m.me, true, C.sideB, 'avatar:opponent', r?.opponent, r?.me)}
@@ -573,7 +581,11 @@ export function roundSummaryStatus(m: ImageMatchup, r: ImageRound): { text: stri
 
   const d = r.me.banked - r.opponent.banked;
   if (r.status === 'final') {
-    if (Math.abs(d) < 0.005) return { text: `Tied at ${pts(r.me.banked)} ${over}`, side: null };
+    const winner = roundWinner(r, m.winProbability);
+    if (Math.abs(d) < 0.005) {
+      const through = winner ? ` · ${winner === 'me' ? me : them} through on seed` : '';
+      return { text: `Tied at ${pts(r.me.banked)} ${over}${through}`, side: winner };
+    }
     return { text: `${d > 0 ? me : them} won by ${pts(Math.abs(d))} ${over}`, side: d > 0 ? 'me' : 'opponent' };
   }
   const left = (pick: (w: ImageRoundWeek) => boolean) =>

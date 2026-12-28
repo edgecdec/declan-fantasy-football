@@ -1,6 +1,6 @@
 /**
  * A playoff round over more than one week, as /matchup returns it (matchupData.ts) and the card and
- * the bot print it. Types only, so the bot can share them without pulling in the server code.
+ * the bot print it. Types and one pure rule, so the bot can share them without the server code.
  */
 
 export type RoundStatus = 'not_started' | 'live' | 'between' | 'final';
@@ -39,3 +39,15 @@ export type RoundView = {
   me: RoundSideView;
   opponent: RoundSideView;
 };
+
+/**
+ * Who won a finished round: on points, level meaning within Sleeper's hundredth (a float compare
+ * would let the 14th digit of a two-week sum decide it), and a level round by the bracket's
+ * tiebreak, which the round's settled chance (`p`, 1 or 0) already carries. Null for a true tie.
+ */
+export function roundWinner(r: Pick<RoundView, 'me' | 'opponent'>, p: number): 'me' | 'opponent' | null {
+  const d = r.me.banked - r.opponent.banked;
+  if (d >= 0.005) return 'me';
+  if (d <= -0.005) return 'opponent';
+  return p > 0.5 ? 'me' : p < 0.5 ? 'opponent' : null;
+}

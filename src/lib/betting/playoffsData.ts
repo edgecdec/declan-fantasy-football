@@ -245,10 +245,10 @@ type SeasonStateOk = Extract<Awaited<ReturnType<typeof loadSeasonState>>, { ok: 
 /**
  * The playoffs in progress: the remaining winners bracket, simulated from where it stands.
  *
- * Finished weeks of a round are banked from Sleeper's matchups, the live week comes from the same
- * read-only matchup model as the regular season (via loadSeasonState), and every later week is a
- * draw from the season model's own per-week mean and spread. See playoffBracket.ts for the bracket
- * rules and how they were confirmed.
+ * The CURRENT round is priced as one matchup over all of its weeks (playoffRound.ts): finished weeks
+ * banked from Sleeper's matchups, the live week and any later week of the round from the matchup
+ * model on that week's lineups. Later rounds are draws from the season model's own per-week mean
+ * and spread. See playoffBracket.ts for the bracket rules and how they were confirmed.
  */
 async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<PlayoffsLoad> {
   const { league, currentWeek, playoffWeekStart } = st;
@@ -325,10 +325,10 @@ async function computeBracket(leagueId: string, st: SeasonStateOk): Promise<Play
    */
   const means = new Map(st.teams.map(t => [t.rosterId, effectiveWeekMean(t)]));
   const markets = new Map<number, MarketsResult | null>();
-  for (const wk of thisRoundWeeks.filter(w => w >= currentWeek)) {
+  await Promise.all(thisRoundWeeks.filter(w => w >= currentWeek).map(async wk => {
     const g = await loadGames(league.season, wk);
     markets.set(wk, g?.ok ? await weekMarkets(leagueId, wk, g).catch(() => null) : null);
-  }
+  }));
   const pairs = roundPairs(thisRoundWeeks.map(wk => {
     const priced = markets.get(wk)?.markets;
     return priced?.length ? priced.map(m => [m.a.rosterId, m.b.rosterId] as [number, number]) : pairsFromRows(rowsOf(wk));

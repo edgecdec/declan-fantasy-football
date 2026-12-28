@@ -126,6 +126,11 @@ test('a finished round is certain, and a dead heat goes to the better seed', () 
   assert.equal(roundProbability(me, them, true), 1);
   assert.equal(roundProbability(me, them, false), 0);
   assert.equal(roundProbability(me, them), 0.5, 'with no seed rule a tie is a coin flip, as in the regular season');
+  // Level to the hundredth but not float-equal (100.1 + 150.2 vs 120.2 + 130.1): still a tie.
+  const noisy = buildRoundSides(input({ currentWeek: 18, settled: new Map([[`16:${ME}`, 100.1], [`17:${ME}`, 150.2], [`16:${THEM}`, 120.2], [`17:${THEM}`, 130.1]]) }));
+  assert.notEqual(noisy.get(ME)!.mean, noisy.get(THEM)!.mean, 'the sums really do differ in the last digit');
+  assert.equal(roundProbability(noisy.get(ME)!, noisy.get(THEM)!, false), 0, 'the seed rule, not the 14th digit');
+  assert.equal(roundProbability(noisy.get(ME)!, noisy.get(THEM)!), 0.5);
   settled.set(`17:${ME}`, 125.01);
   const won = buildRoundSides(input({ currentWeek: 18, settled }));
   assert.equal(roundProbability(won.get(ME)!, won.get(THEM)!, false), 1);
@@ -135,6 +140,13 @@ test('one-week round: exactly the matchup\'s own probability (one-week leagues u
   const wk16 = week(16, [[side(ME, 80, 120, 10, 3, 'in'), side(THEM, 90, 115, 9, 4, 'in'), 120]]);
   const sides = buildRoundSides(input({ weeks: [16], markets: new Map([[16, wk16]]) }));
   assert.equal(roundProbability(sides.get(ME)!, sides.get(THEM)!), wk16.markets[0].probA);
+});
+
+test('an empty slot does not start a week that has not started', () => {
+  const wk17 = week(17, [[side(ME, 0, 143.3, 25, 10, 'pre'), side(THEM, 0, 136.8, 25, 10, 'pre'), 600]]);
+  (wk17.markets[0].a.starters as { gameState: string }[]).push({ gameState: 'unknown' });
+  const sides = buildRoundSides(input({ markets: new Map([[17, wk17]]), weeks: [17], currentWeek: 16 }));
+  assert.equal(sides.get(ME)!.weeks[0].state, 'upcoming');
 });
 
 test('a later week Sleeper has not projected yet falls back to the season model', () => {
@@ -279,4 +291,10 @@ test('/playoffs row: the score is never cut, and a two-week round shows its proj
   assert.ok(line.endsWith('· 147.5–120.6 · proj 290.9–282.1'), line);
   assert.ok(line.length <= 60 && line.includes('vs Aggressively'), line);
   assert.equal(matchupLine(t, 'Final', 80, false), 'final vs AggressivelyAverageButLonger · 147.5–120.6', 'one-week: no projection');
+  // Too narrow for the projection (a quarterfinal's column): it goes, the score stays, nothing overflows.
+  for (const max of [30, 36, 40, 48]) {
+    const narrow = matchupLine(t, 'Quarters', max, true);
+    assert.ok(narrow.length <= max, `${max}: ${narrow}`);
+    if (max >= 36) assert.ok(narrow.endsWith('· 147.5–120.6'), `${max}: ${narrow}`);
+  }
 });

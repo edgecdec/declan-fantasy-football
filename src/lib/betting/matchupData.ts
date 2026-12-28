@@ -2,9 +2,9 @@ import { findAccountByDiscordId } from '@/lib/betting/accounts';
 import {
   buildRoundSides, pairsFromRows, roundFor, roundPairs, roundProbability, weekMarkets,
 } from '@/lib/betting/playoffRound';
-import type { BracketMatch } from '@/lib/betting/playoffBracket';
-import { loadPlayoffs, type CurrentRound } from '@/lib/betting/playoffsData';
-import type { MarketSide } from '@/services/betting/matchupMarkets';
+import { roundWeeks, winnersPath, type BracketMatch } from '@/lib/betting/playoffBracket';
+import { loadGames, loadPlayoffs, type CurrentRound } from '@/lib/betting/playoffsData';
+import type { MarketSide, MarketsResult } from '@/services/betting/matchupMarkets';
 import { classifyWeek } from '@/services/week/playoffStage';
 import { statusFor } from '@/services/week/weeklyOutlook';
 import { loadSurvival } from '@/services/week/survival';
@@ -157,21 +157,73 @@ async function multiWeekRound(league: LeagueHead, week: number, rosterId: number
   const po = await loadPlayoffs(league.league_id).catch(() => null);
   const current = po?.status === 200 && po.round && po.round.weeks.join() === weeks.join() ? po.round : null;
   let round: CurrentRound | null = current;
-  if (!round) {
-    // Not the round /playoffs is pricing. Only a round that is over can be read off Sleeper's
-    // scores; one still to finish, with /playoffs unavailable, keeps the one-week view.
+  let picked = current ? roundFor(current, rosterId, week, stage.label) : null;
+  if (!picked) {
+    /*
+     * Not a round /playoffs has a number for. One that is over is read off Sleeper's scores — over
+     * by the calendar, or by the bracket already naming its winner, which can come before Sleeper's
+     * week moves on. One still being played is priced here the same way, from the matchup model,
+     * rather than shown as one week: that would put back the very bug this view exists to fix.
+     */
     const nflWeek = Number((await SleeperService.getNflState().catch(() => null))?.week) || 0;
-    const decided = po?.status === 409 || weeks.every(w => w < nflWeek);
-    round = decided ? await settledRound(league.league_id, weeks, winners ?? []) : null;
+    const decided = po?.status === 409 || weeks.every(w => w < nflWeek) || bracketDecided(league, week, rosterId, winners ?? [], losers ?? []);
+    round = decided
+      ? await settledRound(league.league_id, weeks, winners ?? [])
+      : await unpricedRound(league, weeks, nflWeek || week);
+    picked = round ? roundFor(round, rosterId, week, stage.label) : null;
   }
-  if (!round) return null;
-  const picked = roundFor(round, rosterId, week, stage.label);
-  if (!picked) return null;
+  if (!round || !picked) return null;
 
   // The week shown: the very markets the round was priced on where it has them (this week and
   // later), the matchup model through the same 30-second window for an earlier week.
   const display = round.markets.get(week) ?? await weekMarkets(league.league_id, week, games).catch(() => null);
   return { ...picked, display };
+}
+
+/** The bracket has written a winner for this roster's game in the round this week belongs to. */
+function bracketDecided(league: LeagueHead, week: number, rosterId: number, winners: BracketMatch[], losers: BracketMatch[]): boolean {
+  const path = winnersPath(winners);
+  if (path.length === 0) return false;
+  const rounds = Math.max(...path.map(m => m.r));
+  const r = roundWeeks(Number(league.settings.playoff_week_start), Number(league.settings.playoff_round_type ?? 0), rounds)
+    .findIndex(ws => ws.includes(week)) + 1;
+  return [...winners, ...losers].some(m => m.r === r && (m.t1 === rosterId || m.t2 === rosterId) && m.w != null);
+}
+
+/**
+ * A round still being played when /playoffs cannot price it (Sleeper unavailable, a bracket it
+ * refuses): settled weeks from Sleeper, this week and later ones from the matchup model. Null unless
+ * every week to come priced — without the season model there is nothing honest to put in its place.
+ */
+async function unpricedRound(league: LeagueHead, weeks: number[], currentWeek: number): Promise<CurrentRound | null> {
+  const past = weeks.filter(w => w < currentWeek);
+  const rows = await Promise.all(past.map(w => SleeperService.getMatchups(league.league_id, w).catch(() => [])));
+  const settled = new Map<string, number>();
+  rows.forEach((rs, i) => {
+    for (const r of rs) {
+      const pts = r.custom_points ?? r.points;
+      if (pts != null) settled.set(`${past[i]}:${r.roster_id}`, pts);
+    }
+  });
+  const markets = new Map<number, MarketsResult | null>();
+  await Promise.all(weeks.filter(w => w >= currentWeek).map(async w => {
+    const g = await loadGames(league.season, w);
+    markets.set(w, g?.ok ? await weekMarkets(league.league_id, w, g).catch(() => null) : null);
+  }));
+  const pairs = roundPairs([
+    ...rows.map(pairsFromRows),
+    ...[...markets.values()].map(m => (m?.markets ?? []).map(x => [x.a.rosterId, x.b.rosterId] as [number, number])),
+  ]);
+  // Only pairings every week to come actually priced.
+  const priced = pairs.filter(([a]) => [...markets.values()].every(m => m?.markets.some(x => x.a.rosterId === a || x.b.rosterId === a)));
+  if (priced.length === 0) return null;
+  const sides = buildRoundSides({ weeks, currentWeek, settled, markets, pairs: priced, seasonMean: () => null });
+  const odds = (a: number, b: number): number | null => {
+    const x = sides.get(a);
+    const y = sides.get(b);
+    return x && y ? roundProbability(x, y) : null;
+  };
+  return { round: 0, rounds: 0, weeks, currentWeek, sides, pairs: priced, markets, odds };
 }
 
 /**

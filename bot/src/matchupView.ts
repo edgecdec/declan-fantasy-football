@@ -2,6 +2,7 @@ import type { APIEmbed } from 'discord.js';
 import { meter, pad, padLeft, percent } from './format';
 import type { MatchupResponse, MatchupSlot } from './siteApi';
 import type { Survival } from '@/services/week/survivalTypes';
+import { roundWinner } from '@/lib/betting/roundTypes';
 
 /**
  * /matchup as Discord messages: a scoreboard, and on demand the slot-by-slot comparison the This
@@ -88,8 +89,9 @@ function renderRoundSummary(m: HeadToHead, r: NonNullable<HeadToHead['round']>):
   const { me, opponent: them } = m;
   const final = r.status === 'final';
   const p = m.winProbability;
+  const winner = final ? roundWinner(r, p) : null;
   const outcome = final
-    ? r.me.banked > r.opponent.banked ? `**${me.displayName}** won` : r.me.banked < r.opponent.banked ? `**${them.displayName}** won` : 'Tied'
+    ? winner ? `**${winner === 'me' ? me.displayName : them.displayName}** won` : 'Tied'
     : `${percent(p, 1)} – ${percent(1 - p, 1)} over both weeks`;
   const lines = [
     `**${me.displayName}** vs **${them.displayName}** · week ${r.leg} of ${r.legs}`,
@@ -104,7 +106,7 @@ function renderRoundSummary(m: HeadToHead, r: NonNullable<HeadToHead['round']>):
     title: matchupTitle(m),
     description: lines.join('\n'),
     color: final
-      ? r.me.banked >= r.opponent.banked ? COLOUR.winning : COLOUR.losing
+      ? winner === 'me' ? COLOUR.winning : winner === 'opponent' ? COLOUR.losing : COLOUR.even
       : p > 0.55 ? COLOUR.winning : p < 0.45 ? COLOUR.losing : COLOUR.even,
   };
 }

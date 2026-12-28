@@ -23,8 +23,8 @@ const NAME_W = 300;
 const REC_W = 64;
 /** A percentage column needs no more than this; anything over goes to the name, for the matchup line. */
 const MAX_COL_W = 130;
-/** Characters of the matchup line per pixel of name column, at T.micro. */
-const CHAR_PX = 7.4;
+/** Pixels per character of the matchup line at T.micro, with a margin (measured about 6.2). */
+const CHAR_PX = 6.6;
 
 const rgba = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16);
@@ -36,7 +36,8 @@ const cellTint = (p: number) => (p < NEGLIGIBLE ? 'transparent' : rgba(C.good, 0
 /**
  * The line under a team's name: its matchup this round, the round's points once it has started, and
  * in a round of more than one week the projected totals over all of it — the numbers its chance is
- * priced on. Only the opponent's name is cut to fit `max`, so the score always shows whole.
+ * priced on. The opponent's name is cut first and the projection dropped next, so the score is the
+ * last thing to go; the line never runs past `max`.
  */
 export function matchupLine(t: BracketTeam, roundLabel: string, max = 34, multiWeek = false): string {
   if (t.opponent === null) return `${roundLabel.toLowerCase()} bye`;
@@ -47,15 +48,17 @@ export function matchupLine(t: BracketTeam, roundLabel: string, max = 34, multiW
     ? ` · proj ${pts(t.roundProjected)}–${pts(t.opponentProjected)}`
     : '';
   const head = `${roundLabel.toLowerCase()} vs `;
-  const room = Math.max(8, max - head.length - score.length - projected.length);
-  return `${head}${clip(t.opponent, room)}${score}${projected}`;
+  const MIN_NAME = 8;
+  const tail = head.length + MIN_NAME + score.length + projected.length <= max ? score + projected : score;
+  const room = Math.max(MIN_NAME, max - head.length - tail.length);
+  return clip(`${head}${clip(t.opponent, room)}${tail}`, max);
 }
 
-/** "WEEK 1 OF 2" while a multi-week round is on, else nothing. */
+/** "week 1 of 2" while a multi-week round is on, else nothing. */
 export function roundLegText(data: Pick<BracketResponse, 'roundWeeks' | 'currentWeek'>): string | null {
   const wks = data.roundWeeks ?? [];
   const leg = wks.indexOf(data.currentWeek) + 1;
-  return wks.length > 1 && leg > 0 ? `WEEK ${leg} OF ${wks.length}` : null;
+  return wks.length > 1 && leg > 0 ? `week ${leg} of ${wks.length}` : null;
 }
 
 /** Column values, with a round already reached (or a bye into it) printed as the fact it is. */
@@ -97,12 +100,12 @@ export function renderBracketImage(data: BracketResponse): ImageResponse {
         <div style={{ display: 'flex', alignItems: 'center', height: TITLE_H }}>
           <div style={{ fontSize: T.title, fontWeight: 700, color: C.text }}>{`Playoffs — round ${data.currentRound} of ${data.rounds}`}</div>
           <div style={{ fontSize: T.small, color: C.muted, marginLeft: 12 }}>
-            {`${data.roundLength}${data.reseed ? ' · re-seeded each round' : ''}`}
+            {`${data.roundLength}${data.reseed ? ' · re-seeded' : ''}${leg ? ` · ${round.toLowerCase()} ${leg}` : ''}`}
           </div>
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', height: COLS_H, padding: `0 ${PAD_X}px`, fontSize: T.micro, fontWeight: 700, color: C.dim, borderTop: `1px solid ${C.divider}` }}>
-        <div style={{ display: 'flex', width: nameW, flexShrink: 0, paddingLeft: 30 }}>{`STILL ALIVE · ${round.toUpperCase()}${leg ? ` · ${leg}` : ''}`}</div>
+        <div style={{ display: 'flex', width: nameW, flexShrink: 0, paddingLeft: 30 }}>{`STILL ALIVE · ${round.toUpperCase()}`}</div>
         <div style={{ display: 'flex', width: REC_W, flexShrink: 0, justifyContent: 'center' }}>REC</div>
         {labels.map(l => <div key={l} style={{ display: 'flex', width: cw, flexShrink: 0, justifyContent: 'center' }}>{l}</div>)}
       </div>

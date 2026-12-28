@@ -2068,7 +2068,8 @@ async function matchupMessage(
 
 /**
  * A matchup button. Re-fetches rather than re-rendering stale numbers, so opening the details
- * mid-game shows the score as it is now — every click doubles as a refresh.
+ * mid-game shows the score as it is now — every click doubles as a refresh, as fresh as the site's
+ * reuse windows allow (30 seconds for a week, a minute for a two-week round /playoffs priced).
  */
 async function handleMatchupButton(i: ButtonInteraction): Promise<void> {
   const parsed = parseMatchupButtonId(i.customId);
