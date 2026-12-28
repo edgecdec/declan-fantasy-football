@@ -33,6 +33,12 @@ try {
   // authoritative gate is `npm run typecheck`.
   const out = `${err.stdout ?? ''}${err.stderr ?? ''}`.trim();
   if (out) console.error(out);
+  // A tsc that was killed (the deploy runs this under a memory cap) may have written only part of
+  // the output. Exiting 0 then would let the deploy restart the bot onto it and record it as built.
+  if (err.signal || err.status == null) {
+    console.error(`build-bot: tsc did not finish (${err.signal ?? err.code ?? 'unknown'})`);
+    process.exit(1);
+  }
 }
 
 function walk(dir) {
@@ -83,5 +89,9 @@ if (unresolved.length) {
 }
 
 const entry = path.join(OUT, 'bot', 'src', 'index.js');
+if (!existsSync(entry)) {
+  console.error(`build-bot: no entry at ${path.relative(ROOT, entry)}`);
+  process.exit(1);
+}
 console.log(`build-bot: ${emitted.length} file(s), ${rewritten} with rewritten aliases`);
 console.log(`build-bot: entry ${path.relative(ROOT, entry)}`);

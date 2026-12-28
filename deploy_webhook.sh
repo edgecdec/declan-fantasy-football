@@ -156,8 +156,6 @@ run_contained() {  # <label> <command...>
 # box, not in this repo; it is in CLAUDE.md under "Deploy invariants".
 git_() { git -c gc.auto=0 -c maintenance.auto=false -c fetch.unpackLimit=1 "$@"; }
 
-OLD_HEAD=$(git rev-parse HEAD 2>/dev/null || echo "")
-
 # npm install runs when package.json differs from the one node_modules was last installed for.
 # That is recorded in a stamp file. The old check compared package.json before and after the
 # fetch, so a failed install was never retried: the next deploy saw "unchanged" and built
@@ -293,30 +291,68 @@ mv .next.new .next
 # copy (94M against 7.4G free). If a deploy ever ships a build that will not boot,
 # `mv .next.old .next && pm2 restart fantasy-football` is the manual way back.
 
-# The Discord bot, if it changed.
+# The Discord bot, if anything it is built from changed.
 #
 # Built and restarted HERE, above the pm2 handoff below, because nothing survives that line — it
 # restarts the process that launched this script, taking the whole process group with it. A bot
 # restart placed after it would simply never run.
 #
-# Conditional on bot/ or the lockfile changing, so a routine site deploy does not drop the gateway
-# connection mid-slate. That matters more than it sounds: reconnecting loses any in-flight
-# interaction, and a Sunday deploy would otherwise take the notifications down with it.
+# Conditional, so a routine site deploy does not drop the gateway connection mid-slate. That
+# matters more than it sounds: reconnecting loses any in-flight interaction, and a Sunday deploy
+# would otherwise take the notifications down with it.
 #
-# Diffed against the HEAD this deploy started from rather than HEAD@{1}: with the rebuild loop,
-# HEAD@{1} can be a commit from earlier in this same run, which would hide a bot change.
-DIFF_BASE=$OLD_HEAD
-[ -n "$DIFF_BASE" ] || DIFF_BASE='HEAD@{1}'
-if git diff --name-only "$DIFF_BASE" HEAD 2>/dev/null | grep -qE '^(bot/|package-lock\.json)'; then
-  echo "bot/ changed, rebuilding and restarting fantasy-bot..."
+# "Changed" means changed since the commit the RUNNING build came from, recorded in a stamp written
+# only after a successful build. Diffing against this deploy's starting HEAD instead missed a failed
+# build (the next deploy saw nothing new and never retried) and anything shipped by a deploy that
+# did not rebuild. build-bot.mjs empties bot/dist first, so a failed build also leaves no stamp.
+#
+# What the bot is built from is bot/dist itself: tsc emits every module the bot imports,
+# transitively, so a changed file with a compiled twin there is in the bot. Checking only bot/ and the
+# lockfile shipped site-module fixes to the website and left the bot on the old copy.
+#
+# Deliberately NOT a trigger: data/player_index.json. The bot does bundle a copy, but the daily
+# player-database commit rewrites it, sometimes during a Sunday slate, and a stale index only
+# means a few days' roster moves are missing from name lookup. It refreshes whenever the bot is
+# next rebuilt for any other reason.
+BOT_STAMP=bot/dist/.built-from
+bot_change() {
+  local built changed f
+  built=$(cat "$BOT_STAMP" 2>/dev/null)
+  if [ -z "$built" ] || ! git_ cat-file -e "$built^{commit}" 2>/dev/null; then
+    echo "no record of the commit the bot was built from"; return 0
+  fi
+  # --no-renames so a moved module shows up under its old path, which is the one bot/dist holds.
+  # Captured rather than piped: a diff that fails must mean "rebuild", not "nothing changed".
+  changed=$(git_ diff --no-renames --name-only "$built" HEAD) || { echo "git diff from $built failed"; return 0; }
+  while IFS= read -r f; do
+    case "$f" in
+      '') ;;
+      data/player_index.json) ;;
+      bot/*|package.json|package-lock.json|tsconfig.bot.json|scripts/build-bot.mjs) echo "$f"; return 0 ;;
+      *) { [ -f "bot/dist/${f%.*}.js" ] || [ -f "bot/dist/$f" ]; } && { echo "$f"; return 0; } ;;
+    esac
+  done <<< "$changed"
+  return 1
+}
+if reason=$(bot_change); then
+  echo "bot input changed ($reason), rebuilding and restarting fantasy-bot..."
   if run_contained bot-build node scripts/build-bot.mjs; then
-    # `|| true` because the bot may not be registered with pm2 yet on a first deploy, and a missing
-    # app must not fail the whole deploy and leave the SITE unreleased. `9>&-` so a pm2 daemon this
-    # spawns (if none was running) cannot inherit the deploy lock and hold it for ever.
-    pm2 restart fantasy-bot --update-env 9>&- || echo "fantasy-bot not registered with pm2 yet; skipping"
+    # The stamp is written only once the new build is actually running, so a restart that fails
+    # is retried by the next deploy rather than recorded as done. A bot not yet registered with
+    # pm2 therefore rebuilds on every deploy until it is, which costs seconds. A failed restart
+    # must not fail the whole deploy and leave the SITE unreleased, hence the `||` lists, which
+    # also keep these lines out of the ERR trap. `9>&-` so a pm2 daemon this spawns (if none was
+    # running) cannot inherit the deploy lock and hold it for ever.
+    if pm2 restart fantasy-bot --update-env 9>&-; then
+      git_ rev-parse HEAD > "$BOT_STAMP" || echo "WARNING: could not record the bot's build commit; the next deploy rebuilds it again."
+    else
+      echo "fantasy-bot did not restart (not registered with pm2 yet?); the next deploy retries."
+    fi
   else
     echo "BOT BUILD FAILED -- leaving the running bot alone; the site deploy continues."
   fi
+else
+  echo "bot inputs unchanged since $(cut -c1-8 "$BOT_STAMP"), leaving fantasy-bot running."
 fi
 
 if [ -f "$PENDING" ]; then

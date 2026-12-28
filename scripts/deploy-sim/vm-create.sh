@@ -12,6 +12,7 @@ limactl shell "$NAME" -- sudo bash -euc '
   npm i -g pm2@6.0.14 >/dev/null 2>&1
   mkdir -p /usr/lib/node_modules && ln -sfn /usr/local/lib/node_modules/pm2 /usr/lib/node_modules/pm2
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  echo "/swapfile none swap sw 0 0" >> /etc/fstab   # else a VM restart silently runs with no swap
   apt-get install -y -qq time shellcheck >/dev/null 2>&1 || true
   git config --global --add safe.directory "*"
   git config --global user.email sim@localhost; git config --global user.name deploy-sim'

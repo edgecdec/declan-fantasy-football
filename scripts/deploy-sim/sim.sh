@@ -5,6 +5,9 @@
 #   <hog_mb>   memory the "superconnections" stand-in holds: 300 is calm, 2400 runs the VM
 #              out of RAM+swap mid-build (how the 2026-11-02 incident is reproduced)
 #   SECOND_PUSH_AFTER=<s> in the environment fires a second push+webhook <s> seconds in
+#   TOUCH=<path> in the environment makes the trigger commit change that file instead of being
+#              empty, e.g. a module the bot imports to check the bot is rebuilt, or a page to
+#              check it is left running
 #
 # Installs that script as origin/main, sets the overrides in fantasy-football's env (server.js
 # passes its env to the deploy), fires a REAL signed webhook, then reports what happened to every
@@ -28,7 +31,9 @@ snap() {
   echo "pm2-daemon=$(cat /root/.pm2/pm2.pid) pm2-root: $(systemctl is-active pm2-root), NRestarts=$(systemctl show pm2-root -p NRestarts --value)"
 }
 push_and_hook() {
-  (cd "$scratch" && git commit -q --allow-empty -m "sim: trigger $1" && git push -q origin HEAD:main)
+  (cd "$scratch" && { [ -z "${TOUCH:-}" ] || { echo "// sim $1 $(date +%s)" >> "$TOUCH" && git add "$TOUCH"; }; } &&
+    git commit -q --allow-empty -m "sim: trigger $1" && git push -q origin HEAD:main) ||
+    { echo "sim: trigger $1 was not pushed (bad TOUCH path?); stopping"; exit 1; }
   local body='{"ref":"refs/heads/main"}' sig
   sig="sha256=$(printf '%s' "$body" | openssl dgst -sha256 -hmac testsecret | awk '{print $2}')"
   curl -s -o /dev/null -w "webhook $1: %{http_code}\n" -X POST -H "x-hub-signature-256: $sig" \
@@ -46,7 +51,7 @@ for _ in $(seq 1 450); do
 done
 sleep 10
 echo "== DEPLOY LOG"
-tail -n +$((logstart+1)) "$LOG" | grep -E "Deploy started|BUILD|build:|build-|OOM|DEPLOY|Deploy finished|queued|newer push|^Killed|WARNING|HEAD is now"
+tail -n +$((logstart+1)) "$LOG" | grep -E "Deploy started|BUILD|build:|build-|OOM|DEPLOY|Deploy finished|queued|newer push|^Killed|WARNING|HEAD is now|bot input|fantasy-bot"
 echo "== KERNEL OOM VICTIMS"
 victims=$(journalctl -k --since "$since" -q | grep -oE "task_memcg=[^,]*,task=[^,]*,pid=[0-9]+")
 if [ -n "$victims" ]; then printf '%s\n' "$victims" | sed 's/^/  /'; else echo "  (none)"; fi

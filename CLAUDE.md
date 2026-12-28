@@ -241,6 +241,16 @@ silently dead:
    `/tmp/deploy_fantasy.flock`. The kernel releases it when the holder dies; never delete
    that file. A push that lands mid-deploy marks `/tmp/deploy_fantasy.pending`, and the
    running deploy rebuilds from it before swapping (up to 3 passes).
+7. **The bot is rebuilt when anything it is built from changed, and otherwise left running.**
+   "Built from" is read off `bot/dist` itself: tsc emits every module the bot imports, so a
+   changed file with a compiled twin there is in the bot, as are `bot/`, `package*.json`,
+   `tsconfig.bot.json` and `scripts/build-bot.mjs`. The diff runs from the commit the running
+   build came from, recorded in `bot/dist/.built-from` only once the new build has built AND
+   restarted, so a failed build or restart is retried and a missing stamp means rebuild. The old rule (only `bot/` or the lockfile)
+   shipped site-module fixes to the website and left the bot on the old copy. One deliberate
+   exception: `data/player_index.json`. The bot bundles a copy, but the daily player-database
+   commit rewrites it, sometimes mid-slate, and a gateway reconnect every day costs more than a
+   name lookup a few days stale. It refreshes at the next rebuild for any other reason.
 
 **The first deploy after changing this script still runs the OLD version**: server.js runs the
 file before `git reset` replaces it, and the snapshot re-exec keeps the old copy. Plan

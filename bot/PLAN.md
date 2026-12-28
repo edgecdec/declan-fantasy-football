@@ -193,6 +193,9 @@ fi
 pm2 restart fantasy-football
 ```
 
+(Superseded: the deploy now rebuilds the bot when anything it is built from changes, including
+the site modules it compiles in. See "Deploy invariants" in CLAUDE.md.)
+
 This also keeps the gateway connection out of the site's build cycle, so a routine site deploy does
 not drop the bot mid-slate.
 
