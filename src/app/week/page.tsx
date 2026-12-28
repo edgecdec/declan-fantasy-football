@@ -30,7 +30,7 @@ import {
 } from '@/services/week/weeklyOutlook';
 import {
   WEEK_SECTIONS, WEEK_SECTION_TITLE, WeekSection, headlineSections, isSpectating, roundView, sideRecordText, sideRecords,
-  stageSection, stageText,
+  chanceDecided, stageSection, stageText,
 } from '@/services/week/weekSections';
 import {
   LEAGUE_FORMATS,
@@ -542,6 +542,11 @@ type WeekRow = {
   playersRemaining: number;
   otherRemaining: number | null;
   status: MatchupStatus;
+  /**
+   * The chance is settled. Not the same as a final status: the first week of a two-week round
+   * can be over while the round, whose chance this row shows, is not.
+   */
+  decided: boolean;
   h2h: LeagueWeekOutlook | null;
   chop: EliminationRisk | null;
   /** My starters, for an elimination league's expanded row. */
@@ -575,6 +580,7 @@ function toWeekRows(
       playersRemaining: m.me.playersRemaining,
       otherRemaining: m.opponent?.playersRemaining ?? null,
       status: m.status,
+      decided: chanceDecided(m.status, m.stage),
       h2h: m,
       chop: null,
       lineup: null,
@@ -607,6 +613,7 @@ function toWeekRows(
       playersRemaining: e.playersRemaining,
       otherRemaining: null,
       status: e.status,
+      decided: e.status === 'final',
       h2h: null,
       chop: e,
       lineup: lineupByLeague.get(e.leagueId) ?? null,
@@ -928,7 +935,7 @@ function MatchupTable({ rows, week, chopRosters }: {
               safeProbability={r.probability}
               activeRosters={r.chop.activeRosters}
               playersRemaining={r.chop.playersRemaining}
-              final={r.status === 'final'}
+              final={r.decided}
             />
           );
         }
@@ -954,7 +961,8 @@ function MatchupTable({ rows, week, chopRosters }: {
             leftWinProbability={m.winProbability}
             leftToPlay={m.me.playersRemaining}
             rightToPlay={m.opponent.playersRemaining}
-            final={m.status === 'final'}
+            final={r.decided}
+            statusText={m.status === 'final' && !r.decided ? 'week final' : undefined}
             footnote={round.split}
           />
         );
@@ -990,7 +998,7 @@ function MatchupTable({ rows, week, chopRosters }: {
       sortValue: r => r.probability,
       render: r => (
         <Box component="span" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-          {formatWinProbability(r.probability, r.status === 'final')}
+          {formatWinProbability(r.probability, r.decided)}
         </Box>
       ),
     },
@@ -1005,7 +1013,7 @@ function MatchupTable({ rows, week, chopRosters }: {
       render: r => (
         r.h2h && !r.h2h.opponent
           ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>
-          : <WinRatingScale probability={r.probability} muted={r.status === 'final'} />
+          : <WinRatingScale probability={r.probability} muted={r.decided} />
       ),
     },
     {

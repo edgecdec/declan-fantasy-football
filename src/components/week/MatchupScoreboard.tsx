@@ -35,6 +35,8 @@ type Props = {
   rightToPlay?: number;
   /** Dims everything once the matchup is decided. */
   final?: boolean;
+  /** Replaces the players-left caption, e.g. when this week is over but its round is not. */
+  statusText?: string;
   /** Marks which side is the viewer, so a long list is scannable. */
   leftIsYou?: boolean;
   /** One small line under everything: a two-week round's legs, "wk14 185.4–162.1 · wk15 0.0–0.0". */
@@ -84,7 +86,7 @@ function SideName({
 
 export default function MatchupScoreboard({
   leftName, rightName, leftScore, rightScore, leftProjected, rightProjected,
-  leftWinProbability, leftToPlay, rightToPlay, final = false, leftIsYou = false, footnote = null,
+  leftWinProbability, leftToPlay, rightToPlay, final = false, statusText, leftIsYou = false, footnote = null,
 }: Props) {
   const margin = leftScore - rightScore;
   const leftLeading = margin > 0;
@@ -161,9 +163,9 @@ export default function MatchupScoreboard({
         <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
           {final
             ? 'final'
-            : leftToPlay != null && rightToPlay != null
+            : statusText ?? (leftToPlay != null && rightToPlay != null
               ? `${leftToPlay} v ${rightToPlay} left to play`
-              : ''}
+              : '')}
         </Typography>
         <Typography variant="caption" color="text.secondary">
           {formatWinProbability(1 - leftWinProbability, final)}

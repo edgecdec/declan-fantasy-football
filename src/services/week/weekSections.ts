@@ -32,6 +32,19 @@ export type WeekStage =
 
 export const REGULAR_STAGE: WeekStage = { kind: 'game', section: 'regular', label: 'Regular season', leg: 1, legs: 1 };
 
+/**
+ * Whether a matchup's chance is settled, so it may be shown as a flat 0% or 100%. A week that is
+ * over settles a one-week game, but not the first week of a two-week round: the chance shown there
+ * is the round's, and the round is still being played. A "playoff-week game" in neither bracket is
+ * decided week by week, like a regular-season one.
+ */
+export function chanceDecided(status: string, stage: WeekStage | null | undefined): boolean {
+  if (status !== 'final') return false;
+  const roundGoesOn = stage?.kind === 'game' && stage.legs > 1 && stage.leg < stage.legs
+    && stage.label !== 'Playoff-week game';
+  return !roundGoesOn;
+}
+
 export function sectionRank(section: WeekSection): number {
   return WEEK_SECTIONS.indexOf(section);
 }

@@ -4,7 +4,7 @@ import {
   buildRoundSides, pairRoundProbability, pairsFromRows, roundFor, roundPairs, roundProbability, roundStatus,
   type RoundInput, type RoundSide,
 } from '@/lib/betting/playoffRound';
-import { stageNote, stageText } from '@/services/week/weekSections';
+import { chanceDecided, stageNote, stageText } from '@/services/week/weekSections';
 import { simulateBracketLive, type BracketMatch } from '@/lib/betting/playoffBracket';
 import { TEAM_WEEK_SD } from '@/lib/betting/seasonSim';
 import { winProbability } from '@/services/betting/liveOdds';
@@ -336,4 +336,16 @@ test('the page says whose odds it shows in the first week of two', () => {
   assert.equal(stageText(stage, 26.9, true), 'Final, leg 1 of 2, odds over both weeks');
   assert.equal(stageText(stage, 26.9), 'Final, leg 1 of 2, round odds after week 1', 'unpriced: still this week alone');
   assert.equal(stageNote(stage, 26.9, true), 'leg 1/2 · odds over both wks');
+});
+
+test('a finished first week does not show the round as 0% or 100%', () => {
+  // Down 58 after week 1 of 2 is about 3%, not lost: the page must not round it to a result.
+  const leg = (leg: number, legs: number, label = 'Final') => ({ kind: 'game' as const, section: 'final' as const, label, leg, legs });
+  assert.equal(chanceDecided('final', leg(1, 2)), false, 'week 1 of 2 over, round is not');
+  assert.equal(chanceDecided('final', leg(2, 2)), true, 'last week over decides the round');
+  assert.equal(chanceDecided('final', leg(1, 1)), true, 'one-week round');
+  assert.equal(chanceDecided('final', undefined), true, 'regular season');
+  assert.equal(chanceDecided('final', leg(1, 2, 'Playoff-week game')), true, 'in neither bracket: decided week by week');
+  assert.equal(chanceDecided('live', leg(2, 2)), false);
+  assert.equal(chanceDecided('between', leg(1, 1)), false);
 });
